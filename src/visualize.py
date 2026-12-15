@@ -16,7 +16,14 @@ import matplotlib.patches as patches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from PIL import Image
+from PIL import Image, ImageOps
+
+try:
+    import pillow_heif
+
+    pillow_heif.register_heif_opener()
+except ImportError:
+    pass
 
 from src.masks import get_mask_bbox
 from src.utils import apply_mask_overlay
@@ -287,10 +294,10 @@ def save_dataset_collage(records: List[Dict[str, Any]], out_path: Path, thumb_si
         return
 
     n = len(personal)
-    cols = min(5, n)
+    cols = min(6, n) if n > 10 else min(5, n)
     rows = int(np.ceil(n / cols))
 
-    fig, axes = plt.subplots(rows * 2, cols, figsize=(cols * 2.8, rows * 4.0), gridspec_kw={"hspace": 0.25, "wspace": 0.08})
+    fig, axes = plt.subplots(rows * 2, cols, figsize=(cols * 2.5, rows * 4.2), gridspec_kw={"hspace": 0.28, "wspace": 0.08})
     axes = np.atleast_2d(axes)
 
     for idx in range(rows * cols):
@@ -306,7 +313,8 @@ def save_dataset_collage(records: List[Dict[str, Any]], out_path: Path, thumb_si
 
         rec = personal[idx]
         with Image.open(rec["path"]) as im:
-            im = im.convert("RGB").resize(thumb_size, Image.Resampling.LANCZOS)
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            im.thumbnail((260, 260), Image.Resampling.LANCZOS)
             ax_main.imshow(im)
         cat = rec.get("category", "umum")
         exif_ok = "EXIF OK" if rec["exif"].get("exif_intact") else "No EXIF!"
@@ -315,7 +323,8 @@ def save_dataset_collage(records: List[Dict[str, Any]], out_path: Path, thumb_si
 
         if rec["nrp_path"] is not None:
             with Image.open(rec["nrp_path"]) as im_n:
-                im_n = im_n.convert("RGB").resize(thumb_size, Image.Resampling.LANCZOS)
+                im_n = ImageOps.exif_transpose(im_n).convert("RGB")
+                im_n.thumbnail((260, 260), Image.Resampling.LANCZOS)
                 ax_nrp.imshow(im_n)
             ax_nrp.set_title("Frame NRP", fontsize=7.5, color="#005BAC")
         else:

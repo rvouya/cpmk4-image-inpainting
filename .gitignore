@@ -16,8 +16,15 @@ models/*.bin
 *.pth
 *.ckpt
 
-# Temporary / smoke test / OS files
+# Temporary / smoke test / LaTeX aux / OS files
 .smoke_test/
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
 .DS_Store
 Thumbs.db
 desktop.ini

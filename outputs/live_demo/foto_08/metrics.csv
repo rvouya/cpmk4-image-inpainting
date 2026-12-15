@@ -1,0 +1,4 @@
+method,psnr_mask,ssim_mask,lpips_mask,psnr_full,ssim_full,lpips_full,runtime_sec,device
+telea,24.757,0.827,0.4581,30.792,0.9551,0.131,0.0299,CPU
+patch_ssd,28.405,0.9203,0.1123,34.44,0.9793,0.0286,4.2395,CPU
+lama,30.57,0.9392,0.136,36.605,0.9841,0.0271,3.0872,GPU (NVIDIA GeForce RTX 3050 6GB Laptop GPU)

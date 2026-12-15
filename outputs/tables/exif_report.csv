@@ -1,0 +1,12 @@
+filename,width_raw,height_raw,make,model,datetime_original,exposure_time,f_number,iso,focal_length,exif_intact,is_external,category,has_nrp_frame,nrp_frame_file,location
+foto_01.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:08:18,0.04,1.8,1000,4.25,True,False,tekstur,True,foto_01_nrp.heic,Ruang Kampus ITS
+foto_02.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:08:41,0.04,1.8,640,4.25,True,False,umum,True,foto_02_nrp.heic,Ruang Kampus ITS
+foto_03.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:09:02,0.058823529411764705,1.8,1000,4.25,True,False,struktur,True,foto_03_nrp.heic,Koridor / Ruang Kampus ITS
+foto_04.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:10:39,0.04,1.8,500,4.25,True,False,struktur,True,foto_04_nrp.heic,Dinding Kampus ITS
+foto_05.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:11:15,0.02,1.8,100,4.25,True,False,umum,True,foto_05_nrp.heic,Meja Ruang Kampus ITS
+foto_06.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:11:24,0.04,1.8,640,4.25,True,False,tekstur,True,foto_06_nrp.heic,Area Dekorasi Kampus ITS
+foto_07.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:11:48,0.02,1.8,80,4.25,True,False,tekstur,True,foto_07_nrp.heic,Meja Ruang Kampus ITS
+foto_08.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:12:03,0.02,1.8,100,4.25,True,False,struktur,True,foto_08_nrp.heic,Partisi / Lemari Kampus ITS
+foto_09.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:12:25,0.02,1.8,400,4.25,True,False,struktur,True,foto_09_nrp.heic,Ruang Laboratorium Kampus ITS
+foto_10.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:14:56,0.02,1.8,125,4.25,True,False,umum,True,foto_10_nrp.heic,Meja Ruang Kampus ITS
+foto_11.heic,3024,4032,Apple,iPhone 11,2026:12:15 20:16:05,0.04,1.8,500,4.25,True,False,umum,True,foto_11_nrp.heic,Meja Ruang Kampus ITS

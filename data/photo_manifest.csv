@@ -1,11 +1,12 @@
 filename,category,center_x,center_y,location,notes
-foto_01.jpg,tekstur,0.50,0.50,Taman Kampus ITS,Wilayah bertekstur: rumput/tanaman hijau (wajib tekstur #1)
-foto_02.jpg,tekstur,0.50,0.50,Dinding Bata / Paving ITS,Wilayah bertekstur: susunan bata atau paving (wajib tekstur #2)
-foto_03.jpg,tekstur,0.50,0.50,Kamar Kos / Lingkungan Pribadi,Wilayah bertekstur: kain bermotif / batik / taplak
-foto_04.jpg,struktur,0.50,0.50,Gedung Teknik Informatika ITS,Mask besar memotong struktur tepi bangunan & garis jendela (wajib struktur #1)
-foto_05.jpg,struktur,0.50,0.50,Tangga / Pagar Kampus ITS,Mask memotong struktur garis pagar dan anak tangga
-foto_06.jpg,struktur,0.50,0.50,Koridor / Tiang Kampus ITS,Mask memotong garis perspektif koridor dan tiang
-foto_07.jpg,umum,0.50,0.50,Bundaran / Jalan Kampus ITS,Pemandangan luar ruangan dengan langit dan jalan
-foto_08.jpg,umum,0.50,0.50,Meja Belajar / Lab KCV,Objek interior ruangan dengan latar seragam & kontras
-foto_09.jpg,umum,0.50,0.50,Area Parkir / Papan Nama ITS,Papan nama atau kendaraan dengan latar campuran
-foto_10.jpg,umum,0.50,0.50,Halaman / Fasilitas ITS,Adegan campuran struktur dan vegetasi
+foto_01.heic,tekstur,0.50,0.48,"Ruang Kampus ITS","Case HP bermotif ilustrasi kucing rapat di atas meja serat kayu (IMG_4398 + IMG_4399)"
+foto_02.heic,umum,0.50,0.44,"Ruang Kampus ITS","Bantal Kinder Joy berkontras warna dan tipografi di atas ubin keramik (IMG_4400 + IMG_4401)"
+foto_03.heic,struktur,0.50,0.48,"Koridor / Ruang Kampus ITS","Dinding biru dengan 4 saklar lampu serta poster prosedur evakuasi dan stiker APAR (IMG_4402 + IMG_4403)"
+foto_04.heic,struktur,0.50,0.50,"Dinding Kampus ITS","Kotak P3K (First Aid Box) dengan palang merah dan garis nat ubin tegas (IMG_4404 + IMG_4405)"
+foto_05.heic,umum,0.50,0.48,"Meja Ruang Kampus ITS","Mangkuk keramik bulat terbalik dengan gradasi bayangan di atas serat kayu (IMG_4406 + IMG_4407)"
+foto_06.heic,tekstur,0.50,0.50,"Area Dekorasi Kampus ITS","Hamparan tekstur rumput sintetis hijau berfrekuensi tinggi (IMG_4408 + IMG_4409)"
+foto_07.heic,tekstur,0.50,0.52,"Meja Ruang Kampus ITS","Boneka kelinci berbulu halus dengan pita bermotif di atas meja kayu (IMG_4410 + IMG_4411)"
+foto_08.heic,struktur,0.50,0.52,"Partisi / Lemari Kampus ITS","Garis struktur lurus vertikal rel logam dan bingkai horizontal bawah (IMG_4412 + IMG_4413)"
+foto_09.heic,struktur,0.50,0.50,"Ruang Laboratorium Kampus ITS","Sekat lemari biru-hijau dengan sambungan vertikal, tanaman hias, dan tiang ruangan (IMG_4415 + IMG_4416)"
+foto_10.heic,umum,0.50,0.50,"Meja Ruang Kampus ITS","Botol minum hijau sage diagonal memotong permukaan meja kayu (IMG_4417 + IMG_4418)"
+foto_11.heic,umum,0.50,0.50,"Meja Ruang Kampus ITS","Lipstik berkontras gelap-reflektif di atas meja serat kayu (IMG_4419 + IMG_4420)"

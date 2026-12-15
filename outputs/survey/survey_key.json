@@ -1,0 +1,57 @@
+{
+  "Q01_foto_01_r25": {
+    "A": "patch_ssd",
+    "B": "telea",
+    "C": "lama"
+  },
+  "Q02_foto_02_r25": {
+    "A": "lama",
+    "B": "patch_ssd",
+    "C": "telea"
+  },
+  "Q03_foto_03_r25": {
+    "A": "patch_ssd",
+    "B": "lama",
+    "C": "telea"
+  },
+  "Q04_foto_04_r25": {
+    "A": "patch_ssd",
+    "B": "lama",
+    "C": "telea"
+  },
+  "Q05_foto_05_r25": {
+    "A": "patch_ssd",
+    "B": "telea",
+    "C": "lama"
+  },
+  "Q06_foto_06_r25": {
+    "A": "telea",
+    "B": "patch_ssd",
+    "C": "lama"
+  },
+  "Q07_foto_07_r25": {
+    "A": "patch_ssd",
+    "B": "lama",
+    "C": "telea"
+  },
+  "Q08_foto_08_r25": {
+    "A": "patch_ssd",
+    "B": "lama",
+    "C": "telea"
+  },
+  "Q09_foto_09_r25": {
+    "A": "patch_ssd",
+    "B": "lama",
+    "C": "telea"
+  },
+  "Q10_foto_10_r25": {
+    "A": "patch_ssd",
+    "B": "telea",
+    "C": "lama"
+  },
+  "Q11_foto_11_r25": {
+    "A": "telea",
+    "B": "patch_ssd",
+    "C": "lama"
+  }
+}

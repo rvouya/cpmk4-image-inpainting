@@ -13,6 +13,7 @@ Penugasan NRP 5054241028 (D3=0, D2=2, D1=8):
 from __future__ import annotations
 
 import argparse
+import gc
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -60,7 +61,7 @@ def parse_args() -> argparse.Namespace:
         help="CSV hasil penilaian subyektif >= 5 responden (jika sudah terkumpul).",
     )
     parser.add_argument("--output-dir", type=Path, default=Path("outputs"), help="Folder keluaran tabel & gambar.")
-    parser.add_argument("--max-side", type=int, default=512, help="Resolusi sisi terpanjang citra eksperimen.")
+    parser.add_argument("--max-side", type=int, default=384, help="Resolusi sisi terpanjang citra eksperimen (default: 384).")
     parser.add_argument("--seed", type=int, default=42, help="Seed acak tetap untuk reproducibility.")
     parser.add_argument("--cpu", action="store_true", help="Paksa LaMa & LPIPS berjalan di CPU.")
     parser.add_argument(
@@ -150,8 +151,8 @@ def main() -> None:
 
     # 3. Eksperimen utama: 3 metode x 3 rasio mask persegi (10%, 25%, 40%)
     all_rows: List[Dict[str, Any]] = []
-    cached_outputs: Dict[tuple, Dict[str, Any]] = {}
-    survey_items: List[Dict[str, Any]] = []
+    rec_lookup: Dict[str, Dict[str, Any]] = {r["id"]: r for r in records}
+    survey_meta: List[Dict[str, Any]] = []
 
     print("\n=== EKSPERIMEN UTAMA (Telea vs Patch-SSD vs LaMa | Mask 10%, 25%, 40%) ===")
     for rec in tqdm(records, desc="Citra"):
@@ -206,15 +207,6 @@ def main() -> None:
                     }
                 )
 
-            cached_outputs[(img_id, ratio)] = {
-                "gt": img_rgb,
-                "mask": mask_u8,
-                "results": results_dict,
-                "metrics": metrics_dict,
-                "category": rec["category"],
-                "is_external": rec["is_external"],
-            }
-
             save_comparison_grid(
                 out_path=grids_dir / f"grid_{img_id}_r{ratio_pct}.png",
                 img_gt=img_rgb,
@@ -224,17 +216,12 @@ def main() -> None:
                 title=f"{img_id} ({rec['category']}) — Mask Persegi {ratio_pct}% ({w}x{h})",
             )
 
-            # Masukkan kasus mask 25% dari foto personal ke survei blind test
             if not rec["is_external"] and abs(ratio - 0.25) < 1e-6:
-                survey_items.append(
-                    {
-                        "image_id": img_id,
-                        "mask_ratio": ratio,
-                        "gt": img_rgb,
-                        "mask": mask_u8,
-                        "results": results_dict,
-                    }
-                )
+                survey_meta.append({"image_id": img_id, "mask_ratio": ratio})
+
+            del results_dict, metrics_dict, res_telea, res_patch, res_lama, mask_u8
+        del img_rgb
+        gc.collect()
 
     df_all = pd.DataFrame(all_rows)
     df_all.to_csv(tables_dir / "hasil_per_citra.csv", index=False)
@@ -282,24 +269,32 @@ def main() -> None:
         ratio_pct = int(round(ratio * 100))
         used_images.add(img_id)
 
-        pack = cached_outputs[(img_id, ratio)]
-        diag = _build_failure_diagnosis(m_name, pack["category"], ratio_pct)
+        rec_f = rec_lookup[img_id]
+        gt_f = load_image_rgb(rec_f["path"], max_side=args.max_side)
+        mask_f, _ = create_square_mask(gt_f.shape[:2], area_ratio=ratio, center_frac=rec_f["center_frac"])
+        pred_f = load_image_rgb(preds_dir / f"{img_id}_r{ratio_pct}_{m_name}.png", max_side=None)
+        met_f = {
+            "psnr_mask": float(chosen["psnr_mask"]),
+            "ssim_mask": float(chosen["ssim_mask"]),
+            "lpips_mask": float(chosen["lpips_mask"]),
+        }
+        diag = _build_failure_diagnosis(m_name, rec_f["category"], ratio_pct)
         save_failure_case_figure(
             out_path=figs_dir / f"kasus_gagal_{idx_f}_{m_name}_{img_id}_r{ratio_pct}.png",
-            img_gt=pack["gt"],
-            mask_u8=pack["mask"],
-            pred_rgb=pack["results"][m_name],
+            img_gt=gt_f,
+            mask_u8=mask_f,
+            pred_rgb=pred_f,
             method_name=m_name,
-            title=f"Kasus Gagal #{idx_f}: {m_name.upper()} pada {img_id} ({pack['category']}, Mask {ratio_pct}%)",
+            title=f"Kasus Gagal #{idx_f}: {m_name.upper()} pada {img_id} ({rec_f['category']}, Mask {ratio_pct}%)",
             diagnosis_note=diag,
-            metrics=pack["metrics"][m_name],
+            metrics=met_f,
         )
         fail_rows.append(
             {
                 "case_no": idx_f,
                 "method": m_name,
                 "image_id": img_id,
-                "category": pack["category"],
+                "category": rec_f["category"],
                 "mask_ratio": ratio,
                 "psnr_mask": chosen["psnr_mask"],
                 "ssim_mask": chosen["ssim_mask"],
@@ -307,7 +302,9 @@ def main() -> None:
                 "diagnosis": diag,
             }
         )
+        del gt_f, mask_f, pred_f
     pd.DataFrame(fail_rows).to_csv(tables_dir / "kasus_gagal.csv", index=False)
+    gc.collect()
 
     # 5. Studi Ablasi (>= 4 nilai parameter): Patch-SSD patch_size & Telea inpaintRadius
     print("\n=== STUDI ABLASI (patch_size & telea_radius) ===")
@@ -374,8 +371,23 @@ def main() -> None:
     )
 
     # 6. Bangun Survei Penilaian Subyektif (Blind Test) & agregasi suara jika CSV sudah ada
-    if survey_items:
+    if survey_meta:
+        survey_items = []
+        for sm in survey_meta:
+            sid = sm["image_id"]
+            sratio = sm["mask_ratio"]
+            spct = int(round(sratio * 100))
+            srec = rec_lookup[sid]
+            sgt = load_image_rgb(srec["path"], max_side=args.max_side)
+            smask, _ = create_square_mask(sgt.shape[:2], area_ratio=sratio, center_frac=srec["center_frac"])
+            sres = {
+                m: load_image_rgb(preds_dir / f"{sid}_r{spct}_{m}.png", max_side=None)
+                for m in ("telea", "patch_ssd", "lama")
+            }
+            survey_items.append({"image_id": sid, "mask_ratio": sratio, "gt": sgt, "mask": smask, "results": sres})
         survey_html = build_blind_survey_html(survey_items, survey_dir, seed=args.seed)
+        del survey_items
+        gc.collect()
         print(f"\n[OK] Survei blind test dibuat: {survey_html}")
         summary_sub = aggregate_subjective_votes(
             votes_csv=args.votes_csv,
