@@ -96,6 +96,6 @@ python build_pptx.py --template templates/IF_PPT_Template_1.pptx --export-pdf
 
 ## 4. Pernyataan Izin Foto & Etika Data Personal
 
-- Seluruh foto utama di `data/raw/` dipotret secara mandiri oleh mahasiswa (**Kayla Riza Putri Irjayanto, NRP 5054241028**) di lingkungan kampus ITS dan/atau lingkungan pribadi dengan metadata EXIF asli dipertahankan utuh (ditransfer langsung tanpa kompresi aplikasi pesan).
-- **Izin Orang Lain:** *(Perbarui setelah pemotretan: tuliskan "Tidak ada individu yang teridentifikasi pada seluruh 10 foto personal" ATAU "Individu yang muncul pada foto `foto_XX.jpg` telah memberikan izin tertulis/lisan secara eksplisit untuk penggunaan akademik pada mata kuliah Visi Komputer ITS").*
+- Seluruh **11 foto utama** beserta **11 frame NRP pendamping** (`foto_01.heic` + `foto_01_nrp.heic` s.d. `foto_11.heic` + `foto_11_nrp.heic`, total 22 file asli) di `data/raw/` dipotret secara mandiri oleh mahasiswa (**Kayla Riza Putri Irjayanto, NRP 5054241028**) menggunakan **Apple iPhone 11** pada **15 Desember 2026 (20:08–20:16 WIB)** di lingkungan kampus ITS dengan metadata EXIF dipertahankan 100% utuh (`11/11 EXIF OK`, `11/11 Frame NRP`).
+- **Izin Orang Lain:** Seluruh 11 foto utama yang diolah dalam eksperimen hanya memuat objek, permukaan bertekstur, dan struktur ruangan kampus tanpa menampilkan individu/wajah orang lain yang dapat diidentifikasi (sehingga tidak melanggar privasi pihak ketiga).
 - Foto eksternal (jika ditambahkan sebagai pembanding) diberi awalan `ext_` dan dipisahkan dari agregasi metrik data personal.

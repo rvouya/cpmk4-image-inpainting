@@ -32,4 +32,12 @@
   2. Pada `_find_best_patch_ssd`, menambahkan `np.maximum(ssd_map, 0.0)` + tie-breaker kedekatan spasial mikro (`1e-4 * dist_sq_norm`) serta pra-komputasi `source_sq_01 = source_01 * source_01` di luar loop.
   3. Pada `src/lama.py`, mengubah `warmup()` menjadi per resolusi padded `(H_pad, W_pad)` sebelum timer dimulai agar pengukuran waktu inferensi GPU konsisten.
 
-*(Tambahkan temuan tambahan jika ada hal yang dikoreksi saat menjalankan eksperimen pada 10 foto personal Anda.)*
+### Kasus 3 — Kebocoran/Alokasi Memori Berlebih (`_ArrayMemoryError`) & Orientasi EXIF Kolase saat Eksperimen Data Personal
+- **Apa yang salah / kurang tepat:**
+  1. Pada `src/patch_ssd.py` versi awal, ekspresi `cv2.cvtColor((work_01 * 255.0).astype(np.float32), cv2.COLOR_RGB2GRAY)` dan operasi gradien dijalankan pada seluruh citra di dalam setiap iterasi loop pengisian, sementara `run_all.py` menyimpan seluruh prediksi citra dalam dictionary `cached_outputs` di RAM. Saat dijalankan pada 11 foto asli iPhone, proses gagal dengan `numpy._core._exceptions._ArrayMemoryError`.
+  2. Pada `src/visualize.py` (`save_dataset_collage`), foto `.HEIC` iPhone dibuka dengan `Image.open()` tanpa `ImageOps.exif_transpose()`, berisiko menampilkan orientasi potret menjadi miring/terbalik.
+- **Cara mendeteksi:** Terdeteksi langsung dari traceback `_ArrayMemoryError` saat eksekusi `python run_all.py` dan pemeriksaan visual *contact sheet* 22 foto `.HEIC` asli.
+- **Cara memperbaiki:**
+  1. Memelihara array `work_gray` secara inkremental (hanya menyalin potongan `patch_size×patch_size` tiap iterasi) dan membatasi komputasi prioritas batas hanya pada ROI mask (`roi_y0:roi_y1, roi_x0:roi_x1`) di `src/patch_ssd.py`.
+  2. Menghapus `cached_outputs` di RAM pada `run_all.py` (memuat ulang 3 citra kasus gagal dan 11 citra survei dari disk `outputs/predictions/` + `gc.collect()`).
+  3. Menambahkan `ImageOps.exif_transpose()` dan registrasi `pillow_heif` di `src/visualize.py`, lalu memverifikasi hasil kolase `outputs/figures/kolase_data_personal.png` tampil tegak seluruhnya.

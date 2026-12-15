@@ -141,8 +141,12 @@ def _add_table(slide, df: pd.DataFrame, left: float, top: float, width: float, h
     rows, cols = df.shape[0] + 1, df.shape[1]
     shape = slide.shapes.add_table(rows, cols, Inches(left), Inches(top), Inches(width), Inches(height))
     table = shape.table
+    compact = rows >= 8
+    v_margin = Inches(0.025) if compact else Inches(0.05)
     for c_idx, col_name in enumerate(df.columns):
         cell = table.cell(0, c_idx)
+        cell.margin_top = v_margin
+        cell.margin_bottom = v_margin
         cell.fill.solid()
         cell.fill.fore_color.rgb = ITS_NAVY
         p = cell.text_frame.paragraphs[0]
@@ -153,6 +157,8 @@ def _add_table(slide, df: pd.DataFrame, left: float, top: float, width: float, h
     for r_idx, (_, row) in enumerate(df.iterrows(), start=1):
         for c_idx, val in enumerate(row):
             cell = table.cell(r_idx, c_idx)
+            cell.margin_top = v_margin
+            cell.margin_bottom = v_margin
             if r_idx % 2 == 0:
                 cell.fill.solid()
                 cell.fill.fore_color.rgb = CARD_BG
@@ -375,10 +381,15 @@ def build_presentation(
 
     # === SLIDE 7: Hasil Kuantitatif ===
     s7 = new_content_slide("Hasil Kuantitatif: Metrik Mask & Seluruh Citra + Waktu Proses", 7)
-    _add_picture_fit(s7, figs_dir / "perbandingan_metrik.png", 0.55, 1.12, 12.2, 3.05)
+    _add_picture_fit(s7, figs_dir / "perbandingan_metrik.png", 0.55, 1.08, 12.2, 2.85)
     sum_csv = tables_dir / "ringkasan_per_metode_rasio.csv"
     if sum_csv.exists():
         df_s = pd.read_csv(sum_csv)
+        def _short_dev(d: str) -> str:
+            s = str(d)
+            if "RTX 3050" in s:
+                return "GPU (RTX 3050)"
+            return s
         disp = pd.DataFrame(
             {
                 "Mask": (df_s["mask_ratio"] * 100).round(0).astype(int).astype(str) + "%",
@@ -389,45 +400,51 @@ def build_presentation(
                 "PSNR(full)": df_s["psnr_full_mean"].map(lambda v: f"{v:.2f}"),
                 "LPIPS(full)": df_s["lpips_full_mean"].map(lambda v: f"{v:.3f}"),
                 "Waktu(s)": df_s["runtime_sec_mean"].map(lambda v: f"{v:.3f}"),
-                "Perangkat": df_s["device"],
+                "Perangkat": df_s["device"].map(_short_dev),
             }
         )
-        _add_table(s7, disp, 0.55, 4.25, 12.2, 2.65, font_size=9.5)
+        _add_table(s7, disp, 0.55, 4.02, 12.2, 2.75, font_size=9.5)
     else:
         _add_bullets(s7, 0.65, 4.4, 12.0, 2.0, ["Tabel ringkasan metrik akan terisi otomatis setelah menjalankan `python run_all.py`."], font_size=13)
 
     # === SLIDE 8: Hasil Kualitatif & Penilaian Subyektif ===
     s8 = new_content_slide("Hasil Kualitatif: Grid Perbandingan + Zoom & Survei Responden", 8)
     grids_dir = figs_dir / "grids"
-    grid_imgs = sorted(grids_dir.glob("*_r25.png")) if grids_dir.exists() else []
-    rep_grid = grid_imgs[0] if grid_imgs else (figs_dir / "grids" / "grid_sample_r25.png")
-    _add_picture_fit(s8, rep_grid, 0.5, 1.15, 8.2, 5.65)
+    grid_tex = grids_dir / "grid_foto_06_r25.png"
+    grid_str = grids_dir / "grid_foto_08_r25.png"
+    if not grid_tex.exists():
+        grid_imgs = sorted(grids_dir.glob("*_r25.png")) if grids_dir.exists() else []
+        grid_tex = grid_imgs[0] if grid_imgs else (grids_dir / "grid_sample_r25.png")
+    _add_picture_fit(s8, grid_tex, 0.45, 1.12, 8.2, 2.75)
+    if grid_str.exists():
+        _add_picture_fit(s8, grid_str, 0.45, 4.02, 8.2, 2.75)
     sub_fig = figs_dir / "penilaian_subyektif.png"
     if sub_fig.exists():
-        _add_picture_fit(s8, sub_fig, 8.85, 1.25, 4.0, 3.2)
+        _add_picture_fit(s8, sub_fig, 8.8, 1.2, 4.1, 3.1)
     else:
         _add_bullets(
             s8,
-            8.85,
-            1.35,
-            4.0,
-            3.2,
+            8.8,
+            1.25,
+            4.1,
+            3.1,
             [
-                "Survei blind test (≥ 5 responden, urutan A/B/C diacak) tersedia di outputs/survey/blind_survey.html.",
-                "Simpan hasil suara ke data/subjective_votes.csv lalu jalankan ulang `python run_all.py`.",
+                "Survei blind test (≥ 5 responden, urutan A/B/C diacak) siap di outputs/survey/blind_survey.html.",
+                "Simpan hasil suara ke data/subjective_votes.csv lalu jalankan ulang `python run_all.py` untuk memperbarui grafik ini.",
             ],
-            font_size=12,
+            font_size=11.5,
         )
     _add_bullets(
         s8,
-        8.85,
-        4.65,
-        4.0,
-        2.2,
+        8.8,
+        4.45,
+        4.1,
+        2.45,
         [
-            "Zoom batas mask memperlihatkan perbedaan tajam antara blur lokal Telea, ketajaman tekstur Patch-SSD, dan koherensi struktur LaMa.",
+            "foto_06 (rumput 25%): Telea blur silang-X (LPIPS 0,898); Patch-SSD tajam (0,352); LaMa paling alami (0,287).",
+            "foto_08 (rel vertikal 25%): Patch-SSD menyambung garis lurus dengan LPIPS 0,097 (mengungguli LaMa 0,118).",
         ],
-        font_size=12,
+        font_size=11.5,
     )
 
     # === SLIDE 9: Studi Ablasi ===
@@ -437,28 +454,28 @@ def build_presentation(
     _add_bullets(
         s9,
         0.55,
-        6.32,
+        6.30,
         12.2,
-        0.7,
+        0.75,
         [
-            "Interpretasi: patch_size terlalu kecil (5) lambat & berisik; ukuran menengah (9–13) menyeimbangkan tekstur & struktur; ukuran besar (17) cepat namun rentan seam. Pada Telea, radius besar memperparah difusi blur.",
+            "Patch-SSD: patch_size=13 optimal (PSNR 12,78 dB, SSIM 0,277, 3,45 s — 6,6× lebih cepat dari patch=5); patch=17 turun (12,55 dB). Telea: radius 3→31 memperburuk LPIPS monoton (0,712→0,793) & memperlambat waktu 103× (0,016→1,665 s).",
         ],
-        font_size=11.5,
+        font_size=11,
     )
 
     # === SLIDE 10: Hipotesis vs Hasil ===
-    s10 = new_content_slide("Perbandingan Hipotesis vs. Hasil Eksperimen", 10)
+    s10 = new_content_slide("Perbandingan Hipotesis vs. Hasil Eksperimen (11 Foto Personal)", 10)
     df_hv = pd.DataFrame(
         [
-            ["H1 (LaMa unggul 25%–40%)", "LaMa terbaik di LPIPS, SSIM, PSNR", "(Isi dari tabel hasil)", "Periksa & jelaskan peran FFC + HRFPL"],
-            ["H2 (Telea blur di 25%–40%)", "Penurunan tajam & color bleeding", "(Isi dari tabel hasil)", "Difusi lokal FMM tidak mensintesis tekstur"],
-            ["H3 (Patch-SSD tekstur vs struktur)", "Unggul di tekstur, gagal struktur 40%", "(Isi dari ringkasan kondisi)", "SSD menyalin exemplar verbatim tapi buta semantik"],
-            ["H4 (Area mask & LPIPS)", "Mask lebih kontras; LPIPS ≈ manusia", "(Isi dari perbandingan + survei)", "PSNR full terdilusi piksel luar mask"],
-            ["H5 (Waktu komputasi)", "Telea ≈ LaMa(GPU) ≪ Patch-SSD", "(Isi dari kolom waktu)", "Forward pass GPU paralel vs loop iteratif CPU"],
+            ["H1 (LaMa unggul 25–40%)", "LaMa terbaik LPIPS, SSIM, PSNR", "Terbukti Penuh — 25%: 18,75 dB / 0,509 / 0,363; 40%: 17,48 dB / 0,504 / 0,426", "FFC receptive field global + HRFPL + adversarial loss"],
+            ["H2 (Telea blur 25–40%)", "Degradasi tajam & color bleeding", "Terbukti Sebagian — LPIPS terburuk (0,622→0,679), namun PSNR > Patch-SSD", "Low-pass FMM blur menekan MSE (L2) walau visual kabur"],
+            ["H3 (Patch-SSD tekstur)", "Unggul di tekstur, gagal objek unik", "Terbukti Penuh — LPIPS tekstur 0,447 vs Telea 0,779; gagal di foto_02", "Salin exemplar verbatim unggul di rumput/rel, gagal tanpa exemplar"],
+            ["H4 (Mask vs full & LPIPS)", "Area mask kontras; LPIPS akurat", "Terbukti Penuh — foto_06 Telea PSNR tertinggi (13,50) tapi LPIPS 0,898", "Piksel luar mask mendilusi PSNR full; LPIPS tangkap blur"],
+            ["H5 (Waktu komputasi)", "Telea ≈ LaMa(GPU) ≪ Patch-SSD", "Terbukti Penuh — Telea 0,01–0,03s; LaMa 0,33–0,50s; Patch-SSD 2,4–12,4s", "FMM lokal & forward pass GPU paralel vs pencarian SSD iteratif"],
         ],
-        columns=["Hipotesis", "Prediksi Awal", "Hasil Aktual", "Analisis Mengapa"],
+        columns=["Hipotesis", "Prediksi Awal", "Status & Hasil Aktual", "Analisis Mengapa"],
     )
-    _add_table(s10, df_hv, 0.55, 1.25, 12.2, 5.4, font_size=11)
+    _add_table(s10, df_hv, 0.45, 1.2, 12.4, 5.5, font_size=10.5)
 
     # === SLIDE 11 & 12: Kasus Gagal (>= 3) ===
     fail_figs = sorted(figs_dir.glob("kasus_gagal_*.png")) if figs_dir.exists() else []
@@ -467,43 +484,33 @@ def build_presentation(
     _add_picture_fit(s11, fail_figs[1] if len(fail_figs) >= 2 else figs_dir / "kasus_gagal_2.png", 0.5, 4.05, 12.3, 2.75)
 
     s12 = new_content_slide("Analisis Kasus Gagal #3 & Usulan Perbaikan", 12)
-    _add_picture_fit(s12, fail_figs[2] if len(fail_figs) >= 3 else figs_dir / "kasus_gagal_3.png", 0.5, 1.15, 12.3, 3.1)
+    _add_picture_fit(s12, fail_figs[2] if len(fail_figs) >= 3 else figs_dir / "kasus_gagal_3.png", 0.5, 1.12, 12.3, 3.05)
     _add_bullets(
         s12,
-        0.65,
-        4.45,
-        12.0,
-        2.4,
+        0.6,
+        4.32,
+        12.1,
+        2.55,
         [
-            "Telea (Diffusion Blur & Color Bleeding): perbaiki dengan beralih ke metode exemplar untuk tekstur atau inpainting berbasis struktur/deep learning.",
-            "Patch-Based SSD (Patch Mismatch & Seam): perbaiki dengan jarak warna CIE Lab + pencarian multi-skala / PatchMatch + blending Poisson di tepi patch.",
-            "LaMa (Halusinasi Struktur / Over-Smoothing 40%): perbaiki dengan panduan struktur eksplisit (edge/line conditioning) atau model difusi kondisional.",
+            "#1 Telea (foto_06 rumput 40%, LPIPS 0,916): difusi FMM orde-1 menciptakan pola kabur silang-X → perbaiki dengan metode exemplar atau FFC.",
+            "#2 Patch-SSD (foto_02 bantal Kinder Joy 25%, LPIPS 0,721): tidak ada exemplar logo tengah sehingga menyalin ulang teks 'SURPRISE' (patch mismatch) → perbaiki dengan jarak CIE Lab + PatchMatch multi-skala / prior semantik.",
+            "#3 LaMa (foto_04 Kotak P3K 40%, PSNR 8,89 dB): seluruh isi kaca tertutup mask sehingga generator mengganti pintu menjadi panel putih solid (semantic ambiguity) → perbaiki dengan edge/text-guided diffusion inpainting.",
         ],
-        font_size=13,
+        font_size=12.5,
     )
 
     # === SLIDE 13: Deklarasi AI ===
     s13 = new_content_slide("Deklarasi Penggunaan AI (AI_DECLARATION.md)", 13)
     df_ai = pd.DataFrame(
         [
-            ["Antigravity (Gemini)", "Perancangan pipeline, modul Patch-SSD, evaluasi, & visualisasi", "src/patch_ssd.py, run_all.py, infer_single.py", "Ditinjau ulang, diuji langsung, dan disesuaikan dengan data personal"],
-            ["Koreksi Kasus Salah", "Deteksi bug/performa/batasan pada saran awal AI", "Lihat AI_DECLARATION.md", "Dideteksi lewat pengujian & visualisasi; diperbaiki & diverifikasi ulang"],
+            ["Antigravity (Gemini)", "Implementasi modul Telea, LaMa, Patch-SSD, evaluasi, visualisasi, & laporan", "src/*.py, run_all.py, infer_single.py, build_pptx.py", "Seluruh data personal 11 foto + frame NRP diambil sendiri; hasil diverifikasi"],
+            ["Koreksi #1 (Git Path)", "Set-Location PowerShell tanpa -LiteralPath gagal pada kurung siku [5]", "Inisialisasi Git", "Dideteksi dari stderr; hapus .git salah lokasi & pakai -LiteralPath"],
+            ["Koreksi #2 (Numerik SSD)", "Tie-breaking float32 negatif (-1e-7) & warmup LaMa 64×64 bias timing", "src/patch_ssd.py, src/lama.py", "Dideteksi lewat visualisasi & runtime; tambah clamp 0 + spatial tie-break + warmup per shape"],
+            ["Koreksi #3 (Memori & EXIF)", "_ArrayMemoryError di loop Patch-SSD + kolase tanpa exif_transpose", "src/patch_ssd.py, run_all.py, src/visualize.py", "Optimasi ROI + grayscale inkremental + hapus cache RAM + exif_transpose"],
         ],
-        columns=["Alat & Fokus", "Tujuan", "Bagian Terkait", "Verifikasi & Perubahan Mahasiswa"],
+        columns=["Kategori", "Temuan / Peran", "Bagian Terkait", "Deteksi & Perbaikan"],
     )
-    _add_table(s13, df_ai, 0.55, 1.3, 12.2, 2.5, font_size=12)
-    _add_bullets(
-        s13,
-        0.65,
-        4.1,
-        12.0,
-        2.7,
-        [
-            "Seluruh pengambilan foto personal, frame NRP, pemilihan kasus gagal, survei responden, dan verifikasi kode dilakukan mandiri.",
-            "Detail lengkap prompt, baris kode, dan contoh kesalahan AI beserta perbaikannya terdokumentasi di `AI_DECLARATION.md`.",
-        ],
-        font_size=13.5,
-    )
+    _add_table(s13, df_ai, 0.45, 1.25, 12.4, 5.2, font_size=10.5)
 
     # === SLIDE 14: Kesimpulan, Etika, & Referensi ===
     s14 = new_content_slide("Kesimpulan, Etika Computational Photography, & Referensi", 14)
