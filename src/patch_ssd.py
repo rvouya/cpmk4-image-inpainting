@@ -9,8 +9,10 @@ Mengacu pada algoritma Exemplar-Based Image Inpainting (Criminisi et al., 2004):
    - Data term D(p) = |grad_perp(I_p) . n_p| / 255 + eps: kekuatan isophote (garis struktur)
      yang menabrak vektor normal batas n_p agar tepi struktur diperpanjang lebih dulu.
 3. Cari patch exemplar terbaik q* di wilayah valid citra asal yang meminimalkan
-   Sum of Squared Differences (SSD) khusus pada piksel yang sudah diketahui:
-       SSD(p*, q) = sum_{u in Psi} W(u) * || I(p* + u) - I(q + u) ||_2^2
+   Sum of Squared Differences (SSD) khusus pada piksel yang sudah diketahui pada
+   ruang warna perseptual CIE L*a*b* (sebanding langsung dengan Delta E_76^2;
+   ruang warna RGB juga tersedia untuk perbandingan/ablasi):
+       SSD(p*, q) = sum_{u in Psi} W(u) * || Phi(p* + u) - Phi(q + u) ||_2^2
 4. Salin piksel yang masih kosong di patch target Psi_{p*} dari patch sumber Psi_{q*},
    perbarui confidence C(u) = C(p*), dan ulangi dari tepi menuju pusat lubang hingga selesai.
 """
@@ -119,6 +121,7 @@ def inpaint_patch_ssd(
     patch_size: int = 9,
     search_radius: int = 0,
     use_data_term: bool = True,
+    color_space: str = "lab",
     max_iters: int = 20000,
 ) -> Tuple[np.ndarray, float]:
     """Jalankan patch-based inpainting (SSD + isi dari tepi ke dalam) pada citra RGB uint8.
@@ -135,6 +138,8 @@ def inpaint_patch_ssd(
         Radius pencarian exemplar di sekitar target (0 = seluruh citra valid).
     use_data_term : bool
         Jika True, prioritas P(p) = C(p) * D(p); jika False, hanya C(p) (untuk ablasi/demo).
+    color_space : str
+        Ruang warna pencarian SSD: 'lab' (CIE L*a*b* perseptual, default) atau 'rgb'.
     max_iters : int
         Batas aman jumlah iterasi pengisian patch.
 
@@ -147,6 +152,9 @@ def inpaint_patch_ssd(
     """
     if patch_size < 3 or patch_size % 2 == 0:
         raise ValueError(f"patch_size harus bilangan ganjil >= 3, diterima: {patch_size}")
+    color_space_norm = color_space.strip().lower()
+    if color_space_norm not in ("lab", "rgb"):
+        raise ValueError(f"color_space harus 'lab' atau 'rgb', diterima: {color_space!r}")
 
     t0 = time.perf_counter()
 
@@ -157,11 +165,18 @@ def inpaint_patch_ssd(
     if not np.any(mask_bin):
         return img_rgb.copy(), time.perf_counter() - t0
 
-    # Citra kerja ternormalisasi [0, 1] dan grayscale float32 dipelihara inkremental (hemat memori)
-    source_01 = img_rgb.astype(np.float32) * (1.0 / 255.0)
-    source_sq_01 = source_01 * source_01
-    work_01 = source_01.copy()
-    work_01[mask_bin] = 0.0
+    # Citra RGB keluaran, peta fitur pencarian SSD (CIE Lab / RGB), dan grayscale dipelihara inkremental
+    work_rgb = img_rgb.copy()
+    source_rgb_01 = img_rgb.astype(np.float32) * (1.0 / 255.0)
+    if color_space_norm == "lab":
+        # Float32 RGB [0,1] -> CIE L*a*b* sejati (L* in [0,100], a*,b* in [-127,127]);
+        # pembagian 100 mempertahankan proporsi jarak perseptual Delta E_76^2 secara eksak.
+        source_feat = cv2.cvtColor(source_rgb_01, cv2.COLOR_RGB2LAB) * (1.0 / 100.0)
+    else:
+        source_feat = source_rgb_01
+    source_sq_feat = source_feat * source_feat
+    work_feat = source_feat.copy()
+    work_feat[mask_bin] = 0.0
 
     source_gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
     work_gray = source_gray.copy()
@@ -245,13 +260,13 @@ def inpaint_patch_ssd(
         px = int(np.clip(roi_x0 + int(rx[best_idx]), r, w - r - 1))
         c_star = float(conf_roi[ry[best_idx], rx[best_idx]])
 
-        # 4. Cari patch sumber terbaik q* menggunakan Masked SSD
-        target_patch = work_01[py - r : py + r + 1, px - r : px + r + 1]
+        # 4. Cari patch sumber terbaik q* menggunakan Masked SSD pada ruang warna terpilih (CIE Lab / RGB)
+        target_patch = work_feat[py - r : py + r + 1, px - r : px + r + 1]
         known_mask = filled[py - r : py + r + 1, px - r : px + r + 1]
 
         sy, sx = _find_best_patch_ssd(
-            source_img_01=source_01,
-            source_sq_01=source_sq_01,
+            source_img_01=source_feat,
+            source_sq_01=source_sq_feat,
             valid_source_centers=valid_source_centers,
             target_patch_01=target_patch,
             known_mask=known_mask,
@@ -260,10 +275,13 @@ def inpaint_patch_ssd(
             search_radius=search_radius,
         )
 
-        # 5. Salin hanya piksel kosong dari Psi_{q*} ke Psi_{p*} (RGB + grayscale + confidence)
+        # 5. Salin hanya piksel kosong dari Psi_{q*} ke Psi_{p*} (RGB + fitur Lab/RGB + grayscale + confidence)
         to_fill = ~known_mask
 
-        work_01[py - r : py + r + 1, px - r : px + r + 1][to_fill] = source_01[
+        work_rgb[py - r : py + r + 1, px - r : px + r + 1][to_fill] = img_rgb[
+            sy - r : sy + r + 1, sx - r : sx + r + 1
+        ][to_fill]
+        work_feat[py - r : py + r + 1, px - r : px + r + 1][to_fill] = source_feat[
             sy - r : sy + r + 1, sx - r : sx + r + 1
         ][to_fill]
         work_gray[py - r : py + r + 1, px - r : px + r + 1][to_fill] = source_gray[
@@ -273,7 +291,4 @@ def inpaint_patch_ssd(
         filled[py - r : py + r + 1, px - r : px + r + 1] = True
 
     elapsed = time.perf_counter() - t0
-    result_u8 = np.clip(np.round(work_01 * 255.0), 0, 255).astype(np.uint8)
-    out = img_rgb.copy()
-    out[mask_bin] = result_u8[mask_bin]
-    return out, elapsed
+    return work_rgb, elapsed

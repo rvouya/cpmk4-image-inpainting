@@ -1,0 +1,2 @@
+method,psnr_mask,ssim_mask,lpips_mask,psnr_full,ssim_full,lpips_full,runtime_sec,device
+patch_ssd,20.046,0.6708,0.3326,26.082,0.9135,0.0902,20.9005,CPU

@@ -76,6 +76,17 @@ def parse_args() -> argparse.Namespace:
         default=5,
         help="Jumlah foto personal yang dipakai pada studi ablasi (default: 5, 0 = semua foto).",
     )
+    parser.add_argument(
+        "--patch-color-space",
+        choices=["lab", "rgb"],
+        default="lab",
+        help="Ruang warna pencarian Patch-Based SSD pada eksperimen utama (default: lab).",
+    )
+    parser.add_argument(
+        "--skip-main",
+        action="store_true",
+        help="Lewati eksperimen utama (muat hasil_per_citra.csv yang ada) dan lanjut ke ablasi & survei.",
+    )
     return parser.parse_args()
 
 
@@ -89,10 +100,10 @@ def _build_failure_diagnosis(method: str, category: str, ratio_pct: int) -> str:
         )
     if method == "patch_ssd":
         return (
-            f"Penyebab (Teori): Pencarian patch SSD menyalin tekstur lokal secara verbatim, namun pada lubang "
-            f"{ratio_pct}% ({category}) tidak tersedia patch sumber yang cocok dengan geometri/pencahayaan "
+            f"Penyebab (Teori): Pencarian patch SSD (CIE Lab) menyalin tekstur lokal secara verbatim, namun pada lubang "
+            f"{ratio_pct}% ({category}) tidak tersedia patch sumber yang cocok dengan geometri/objek unik "
             f"sehingga terjadi patch mismatch, pengulangan berlebih, atau patah struktur (seam). "
-            f"Perbaikan: tambahkan fitur warna Lab + transformasi multi-skala atau kombinasikan dengan prior semantik."
+            f"Perbaikan: tambahkan PatchMatch multi-skala/rotasi, optimasi energi global, atau prior semantik."
         )
     return (
         f"Penyebab (Teori): Meskipun FFC pada LaMa memiliki receptive field global, pada mask besar {ratio_pct}% "
@@ -144,87 +155,115 @@ def main() -> None:
     save_dataset_collage(records, figs_dir / "kolase_data_personal.png")
 
     # 2. Siapkan model LaMa pretrained dan evaluator metrik
-    download_lama_weights()
-    lama = LamaInpainter(prefer_cuda=not args.cpu)
     evaluator = MetricsEvaluator(use_lpips=True, prefer_cuda=not args.cpu)
-    print(f"[INFO] Perangkat LaMa/LPIPS: {lama.device_label} | Telea & Patch-SSD: CPU")
+    lama = None
+    if not args.skip_main:
+        download_lama_weights()
+        lama = LamaInpainter(prefer_cuda=not args.cpu)
+        print(f"[INFO] Perangkat LaMa/LPIPS: {lama.device_label} | Telea & Patch-SSD: CPU")
+    else:
+        print("[INFO] Mode --skip-main: memuat hasil eksperimen utama yang sudah tersimpan.")
 
     # 3. Eksperimen utama: 3 metode x 3 rasio mask persegi (10%, 25%, 40%)
     all_rows: List[Dict[str, Any]] = []
     rec_lookup: Dict[str, Dict[str, Any]] = {r["id"]: r for r in records}
     survey_meta: List[Dict[str, Any]] = []
 
-    print("\n=== EKSPERIMEN UTAMA (Telea vs Patch-SSD vs LaMa | Mask 10%, 25%, 40%) ===")
-    for rec in tqdm(records, desc="Citra"):
-        img_id = rec["id"]
-        img_rgb = load_image_rgb(rec["path"], max_side=args.max_side)
-        h, w = img_rgb.shape[:2]
+    if args.skip_main and (tables_dir / "hasil_per_citra.csv").exists():
+        df_all = pd.read_csv(tables_dir / "hasil_per_citra.csv")
+        for rec in records:
+            if not rec["is_external"]:
+                survey_meta.append({"image_id": rec["id"], "mask_ratio": 0.25})
+    else:
+        assert lama is not None
+        print("\n=== EKSPERIMEN UTAMA (Telea vs Patch-SSD vs LaMa | Mask 10%, 25%, 40%) ===")
+        for rec in tqdm(records, desc="Citra"):
+            img_id = rec["id"]
+            img_rgb = load_image_rgb(rec["path"], max_side=args.max_side)
+            h, w = img_rgb.shape[:2]
 
-        for ratio in MASK_RATIOS:
-            ratio_pct = int(round(ratio * 100))
-            mask_u8, bbox = create_square_mask((h, w), area_ratio=ratio, center_frac=rec["center_frac"])
-            actual_ratio = float((mask_u8 > 127).mean())
+            for ratio in MASK_RATIOS:
+                ratio_pct = int(round(ratio * 100))
+                mask_u8, bbox = create_square_mask((h, w), area_ratio=ratio, center_frac=rec["center_frac"])
+                actual_ratio = float((mask_u8 > 127).mean())
 
-            res_telea, t_telea = inpaint_telea(img_rgb, mask_u8, inpaint_radius=3)
-            res_patch, t_patch = inpaint_patch_ssd(img_rgb, mask_u8, patch_size=9, search_radius=0, use_data_term=True)
-            res_lama, t_lama = lama.inpaint(img_rgb, mask_u8)
+                res_telea, t_telea = inpaint_telea(img_rgb, mask_u8, inpaint_radius=3)
+                res_patch, t_patch = inpaint_patch_ssd(
+                    img_rgb,
+                    mask_u8,
+                    patch_size=9,
+                    search_radius=0,
+                    use_data_term=True,
+                    color_space=args.patch_color_space,
+                )
+                res_lama, t_lama = lama.inpaint(img_rgb, mask_u8)
 
-            method_pack = [
-                ("telea", res_telea, t_telea, "CPU"),
-                ("patch_ssd", res_patch, t_patch, "CPU"),
-                ("lama", res_lama, t_lama, lama.device_label),
-            ]
+                method_pack = [
+                    ("telea", res_telea, t_telea, "CPU"),
+                    ("patch_ssd", res_patch, t_patch, "CPU"),
+                    ("lama", res_lama, t_lama, lama.device_label),
+                ]
 
-            results_dict: Dict[str, np.ndarray] = {}
-            metrics_dict: Dict[str, Dict[str, float]] = {}
+                results_dict: Dict[str, np.ndarray] = {}
+                metrics_dict: Dict[str, Dict[str, float]] = {}
 
-            for m_name, pred_rgb, elapsed, dev_label in method_pack:
-                met = evaluator.evaluate(pred_rgb, img_rgb, mask_u8)
-                met["runtime_sec"] = elapsed
-                results_dict[m_name] = pred_rgb
-                metrics_dict[m_name] = met
+                for m_name, pred_rgb, elapsed, dev_label in method_pack:
+                    met = evaluator.evaluate(pred_rgb, img_rgb, mask_u8)
+                    met["runtime_sec"] = elapsed
+                    results_dict[m_name] = pred_rgb
+                    metrics_dict[m_name] = met
 
-                save_image_rgb(preds_dir / f"{img_id}_r{ratio_pct}_{m_name}.png", pred_rgb)
+                    save_image_rgb(preds_dir / f"{img_id}_r{ratio_pct}_{m_name}.png", pred_rgb)
 
-                all_rows.append(
-                    {
-                        "image_id": img_id,
-                        "is_external": rec["is_external"],
-                        "category": rec["category"],
-                        "width": w,
-                        "height": h,
-                        "mask_ratio": ratio,
-                        "actual_mask_ratio": round(actual_ratio, 4),
-                        "method": m_name,
-                        "psnr_mask": met["psnr_mask"],
-                        "ssim_mask": met["ssim_mask"],
-                        "lpips_mask": met["lpips_mask"],
-                        "psnr_full": met["psnr_full"],
-                        "ssim_full": met["ssim_full"],
-                        "lpips_full": met["lpips_full"],
-                        "runtime_sec": elapsed,
-                        "device": dev_label,
-                    }
+                    all_rows.append(
+                        {
+                            "image_id": img_id,
+                            "is_external": rec["is_external"],
+                            "category": rec["category"],
+                            "width": w,
+                            "height": h,
+                            "mask_ratio": ratio,
+                            "actual_mask_ratio": round(actual_ratio, 4),
+                            "method": m_name,
+                            "psnr_mask": met["psnr_mask"],
+                            "ssim_mask": met["ssim_mask"],
+                            "lpips_mask": met["lpips_mask"],
+                            "psnr_full": met["psnr_full"],
+                            "ssim_full": met["ssim_full"],
+                            "lpips_full": met["lpips_full"],
+                            "runtime_sec": elapsed,
+                            "device": dev_label,
+                        }
+                    )
+
+                save_comparison_grid(
+                    out_path=grids_dir / f"grid_{img_id}_r{ratio_pct}.png",
+                    img_gt=img_rgb,
+                    mask_u8=mask_u8,
+                    results=results_dict,
+                    metrics_by_method=metrics_dict,
+                    title=f"{img_id} ({rec['category']}) — Mask Persegi {ratio_pct}% ({w}x{h})",
                 )
 
-            save_comparison_grid(
-                out_path=grids_dir / f"grid_{img_id}_r{ratio_pct}.png",
-                img_gt=img_rgb,
-                mask_u8=mask_u8,
-                results=results_dict,
-                metrics_by_method=metrics_dict,
-                title=f"{img_id} ({rec['category']}) — Mask Persegi {ratio_pct}% ({w}x{h})",
-            )
+                if not rec["is_external"] and abs(ratio - 0.25) < 1e-6:
+                    survey_meta.append({"image_id": img_id, "mask_ratio": ratio})
 
-            if not rec["is_external"] and abs(ratio - 0.25) < 1e-6:
-                survey_meta.append({"image_id": img_id, "mask_ratio": ratio})
+                del results_dict, metrics_dict, res_telea, res_patch, res_lama, mask_u8
+            del img_rgb
+            gc.collect()
 
-            del results_dict, metrics_dict, res_telea, res_patch, res_lama, mask_u8
-        del img_rgb
+        # Bebaskan model LaMa setelah eksperimen utama selesai (tidak dipakai di ablasi)
+        del lama
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
         gc.collect()
 
-    df_all = pd.DataFrame(all_rows)
-    df_all.to_csv(tables_dir / "hasil_per_citra.csv", index=False)
+        df_all = pd.DataFrame(all_rows)
+        df_all.to_csv(tables_dir / "hasil_per_citra.csv", index=False)
 
     df_personal = df_all[~df_all["is_external"]].copy()
     if df_personal.empty:
@@ -319,7 +358,14 @@ def main() -> None:
         mask_u8, _ = create_square_mask(img_rgb.shape[:2], area_ratio=args.ablation_ratio, center_frac=rec["center_frac"])
 
         for ps in PATCH_ABLATION_VALUES:
-            pred, elapsed = inpaint_patch_ssd(img_rgb, mask_u8, patch_size=ps, search_radius=0, use_data_term=True)
+            pred, elapsed = inpaint_patch_ssd(
+                img_rgb,
+                mask_u8,
+                patch_size=ps,
+                search_radius=0,
+                use_data_term=True,
+                color_space=args.patch_color_space,
+            )
             met = evaluator.evaluate(pred, img_rgb, mask_u8)
             patch_abl_rows.append(
                 {
@@ -349,6 +395,9 @@ def main() -> None:
                     "runtime_sec": elapsed,
                 }
             )
+            del pred
+        del img_rgb, mask_u8
+        gc.collect()
 
     df_abl_patch = pd.DataFrame(patch_abl_rows)
     df_abl_patch.to_csv(tables_dir / "ablasi_patch_size.csv", index=False)
@@ -356,7 +405,7 @@ def main() -> None:
         df_abl_patch,
         param_col="patch_size",
         param_label="Ukuran Patch (piksel)",
-        title=f"Ablasi Patch-Based SSD: Pengaruh patch_size (Mask {int(round(args.ablation_ratio * 100))}%)",
+        title=f"Ablasi Patch-Based SSD ({args.patch_color_space.upper()}): Pengaruh patch_size (Mask {int(round(args.ablation_ratio * 100))}%)",
         out_path=figs_dir / "ablasi_patch_size.png",
     )
 
@@ -369,6 +418,61 @@ def main() -> None:
         title=f"Ablasi Telea: Pengaruh inpaintRadius (Mask {int(round(args.ablation_ratio * 100))}%)",
         out_path=figs_dir / "ablasi_telea_radius.png",
     )
+
+    # 5b. Perbandingan ruang warna Patch-SSD: RGB vs CIE Lab pada seluruh foto personal (mask 25%)
+    print("\n=== PERBANDINGAN RUANG WARNA PATCH-SSD (RGB vs CIE Lab | Mask 25%) ===")
+    cs_rows = []
+    cs_records = personal_records if personal_records else records
+    primary_cs = args.patch_color_space
+    other_cs = "rgb" if primary_cs == "lab" else "lab"
+    primary_lookup = {}
+    sub_primary = df_personal[
+        (df_personal["method"] == "patch_ssd")
+        & (np.isclose(df_personal["mask_ratio"], args.ablation_ratio))
+    ]
+    for _, row_p in sub_primary.iterrows():
+        primary_lookup[str(row_p["image_id"])] = row_p
+
+    for rec in tqdm(cs_records, desc="RGB vs Lab"):
+        img_id = rec["id"]
+        if img_id in primary_lookup:
+            rp = primary_lookup[img_id]
+            cs_rows.append(
+                {
+                    "image_id": img_id,
+                    "category": rec["category"],
+                    "mask_ratio": args.ablation_ratio,
+                    "color_space": primary_cs,
+                    "psnr_mask": float(rp["psnr_mask"]),
+                    "ssim_mask": float(rp["ssim_mask"]),
+                    "lpips_mask": float(rp["lpips_mask"]),
+                    "runtime_sec": float(rp["runtime_sec"]),
+                }
+            )
+        img_rgb = load_image_rgb(rec["path"], max_side=args.max_side)
+        mask_u8, _ = create_square_mask(img_rgb.shape[:2], area_ratio=args.ablation_ratio, center_frac=rec["center_frac"])
+        pred, elapsed = inpaint_patch_ssd(
+            img_rgb, mask_u8, patch_size=9, search_radius=0, use_data_term=True, color_space=other_cs
+        )
+        met = evaluator.evaluate(pred, img_rgb, mask_u8)
+        cs_rows.append(
+            {
+                "image_id": img_id,
+                "category": rec["category"],
+                "mask_ratio": args.ablation_ratio,
+                "color_space": other_cs,
+                "psnr_mask": met["psnr_mask"],
+                "ssim_mask": met["ssim_mask"],
+                "lpips_mask": met["lpips_mask"],
+                "runtime_sec": elapsed,
+            }
+        )
+        del img_rgb, mask_u8, pred
+        gc.collect()
+    df_cs = pd.DataFrame(cs_rows)
+    df_cs.to_csv(tables_dir / "ablasi_color_space.csv", index=False)
+    df_cs_sum = df_cs.groupby("color_space", as_index=False)[["psnr_mask", "ssim_mask", "lpips_mask", "runtime_sec"]].mean()
+    print(df_cs_sum.round(4).to_string(index=False))
 
     # 6. Bangun Survei Penilaian Subyektif (Blind Test) & agregasi suara jika CSV sudah ada
     if survey_meta:

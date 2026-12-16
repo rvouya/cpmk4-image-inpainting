@@ -65,7 +65,13 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Nonaktifkan data term isophote D(p) pada Patch-SSD (hanya confidence C(p)).",
     )
-    parser.add_argument("--max-side", type=int, default=512, help="Sisi maksimum citra saat diproses (default: 512).")
+    parser.add_argument(
+        "--color-space",
+        choices=["lab", "rgb"],
+        default="lab",
+        help="Ruang warna pencarian SSD pada Patch-SSD: 'lab' (CIE Lab perseptual, default) atau 'rgb'.",
+    )
+    parser.add_argument("--max-side", type=int, default=384, help="Sisi maksimum citra saat diproses (default: 384).")
     parser.add_argument("--seed", type=int, default=42, help="Random seed.")
     parser.add_argument("--cpu", action="store_true", help="Paksa inferensi LaMa & LPIPS di CPU.")
     parser.add_argument("--no-lpips", action="store_true", help="Lewati perhitungan LPIPS (lebih cepat).")
@@ -95,8 +101,8 @@ def main() -> None:
     print(f"[INFO] Citra: {args.image} ({w}x{h}) | {mask_desc}")
     print(
         f"[INFO] Parameter: telea_radius={args.telea_radius}, "
-        f"patch_size={args.patch_size}, search_radius={args.search_radius}, "
-        f"use_data_term={not args.no_data_term}"
+        f"patch_size={args.patch_size}, color_space={args.color_space}, "
+        f"search_radius={args.search_radius}, use_data_term={not args.no_data_term}"
     )
 
     evaluator = MetricsEvaluator(use_lpips=not args.no_lpips, prefer_cuda=not args.cpu)
@@ -122,6 +128,7 @@ def main() -> None:
                 patch_size=args.patch_size,
                 search_radius=args.search_radius,
                 use_data_term=not args.no_data_term,
+                color_space=args.color_space,
             )
             device_used = "CPU"
         elif method == "lama":
@@ -161,7 +168,10 @@ def main() -> None:
         mask_u8=mask_u8,
         results=results,
         metrics_by_method=metrics_map,
-        title=f"Live Demo: {args.image.name} ({mask_desc}) | patch={args.patch_size}, telea_r={args.telea_radius}",
+        title=(
+            f"Live Demo: {args.image.name} ({mask_desc}) | "
+            f"patch={args.patch_size} ({args.color_space.upper()}), telea_r={args.telea_radius}"
+        ),
         method_order=args.methods,
     )
 

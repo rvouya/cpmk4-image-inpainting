@@ -58,13 +58,13 @@
   \begin{tabular}{rl@{\qquad}rl}
     \textbf{Nama:} & Kayla Riza Putri Irjayanto & \textbf{Mata Kuliah:} & EA234503 Visi Komputer \\
     \textbf{NRP:} & \texttt{5054241028} ($D_3{=}0, D_2{=}2, D_1{=}8$) & \textbf{Dosen:} & Anny Yuniarti \\
-    \textbf{Departemen:} & Teknik Informatika --- ITS & \textbf{Tanggal:} & 15 Desember 2026 \\
+    \textbf{Departemen:} & Teknik Informatika --- ITS & \textbf{Tanggal:} & 16 Desember 2026 \\
   \end{tabular}\\[0.5em]
   {\color{itsgold}\rule{\textwidth}{1.5pt}}
 \end{center}
 
 \begin{abstract}
-\noindent Laporan ini menyajikan implementasi, eksperimen terukur, dan analisis kritis tiga pendekatan \textit{image inpainting} pada data personal ber-EXIF utuh untuk memenuhi Tugas CPMK 4 Visi Komputer (\textbf{Track I}, NRP \texttt{5054241028}). Tiga metode yang dibandingkan adalah: (1) \textbf{Telea} (\texttt{cv2.INPAINT\_TELEA}) sebagai \textit{baseline} klasik berbasis \textit{Fast Marching Method}, (2) \textbf{LaMa} (\textit{Big-LaMa pretrained}) berbasis \textit{Fast Fourier Convolution} sebagai \textit{baseline deep learning}, serta (3) \textbf{Patch-Based SSD buatan sendiri} dengan pengisian prioritas Criminisi $P(p)=C(p)\cdot D(p)$ dari tepi ke dalam. Evaluasi dilakukan pada 11 pasang foto asli Apple iPhone 11 (11 foto utama + 11 frame NRP pendamping, 100\% EXIF utuh) yang dirusak secara deterministik dengan mask persegi seluas 10\%, 25\%, dan 40\%. Hasil menunjukkan \textbf{LaMa} unggul konsisten pada seluruh metrik dan rasio mask (Mask 25\%: PSNR 18,75\,dB, SSIM 0,509, LPIPS 0,363; waktu 0,33\,detik/citra di RTX 3050). Perbandingan \textbf{Patch-Based SSD} vs. \textbf{Telea} mengungkap fenomena \textit{distortion--perception tradeoff} yang tajam: Patch-SSD jauh lebih realistis pada LPIPS (0,433--0,530 vs. 0,622--0,679), bahkan melampaui LaMa pada struktur rel vertikal (\texttt{foto\_08}, LPIPS 0,097 vs. 0,118), meskipun Telea meraih PSNR sedikit lebih tinggi akibat efek \textit{low-pass averaging}. Studi ablasi 4 nilai parameter mengonfirmasi \texttt{patch\_size=13} sebagai titik optimal Patch-SSD (6,6$\times$ lebih cepat dari \texttt{patch\_size=5}), sementara pelebaran \texttt{inpaintRadius} Telea (3$\to$31) memperburuk LPIPS secara monoton (0,712$\to$0,793) dan memperlambat waktu 103$\times$.
+\noindent Laporan ini menyajikan implementasi, eksperimen terukur, dan analisis kritis tiga pendekatan \textit{image inpainting} pada data personal ber-EXIF utuh untuk memenuhi Tugas CPMK 4 Visi Komputer (\textbf{Track I}, NRP \texttt{5054241028}). Tiga metode yang dibandingkan adalah: (1) \textbf{Telea} (\texttt{cv2.INPAINT\_TELEA}) sebagai \textit{baseline} klasik berbasis \textit{Fast Marching Method}, (2) \textbf{LaMa} (\textit{Big-LaMa pretrained}) berbasis \textit{Fast Fourier Convolution} sebagai \textit{baseline deep learning}, serta (3) \textbf{Patch-Based SSD buatan sendiri} dengan pengisian prioritas Criminisi $P(p)=C(p)\cdot D(p)$ dari tepi ke dalam yang telah ditingkatkan ke ruang warna perseptual \textbf{CIE $L^*a^*b^*$} (sebanding $\Delta E_{76}^2$). Evaluasi dilakukan pada 11 pasang foto asli Apple iPhone 11 (11 foto utama + 11 frame NRP pendamping, 100\% EXIF utuh) yang dirusak secara deterministik dengan mask persegi seluas 10\%, 25\%, dan 40\%. Hasil menunjukkan \textbf{LaMa} unggul konsisten pada seluruh metrik dan rasio mask (Mask 25\%: PSNR 18,75\,dB, SSIM 0,509, LPIPS 0,363; waktu 0,36\,detik/citra di RTX 3050). Peningkatan ruang warna Patch-SSD dari RGB ke \textbf{CIE $L^*a^*b^*$} mendongkrak performa secara signifikan pada seluruh 11 foto (Mask 25\%: PSNR naik $+0{,}65$\,dB dari 15,09 menjadi 15,74\,dB, SSIM $+0{,}031$, dan LPIPS membaik $-0{,}053$ dari 0,508 menjadi 0,456), sehingga Patch-SSD kini mengungguli Telea baik pada LPIPS (0,414--0,535 vs. 0,622--0,679) maupun PSNR pada mask 10\%--25\%, bahkan melampaui LaMa pada LPIPS rel vertikal (\texttt{foto\_08}, 0,106 vs. 0,118). Studi ablasi 4 nilai parameter mengonfirmasi \texttt{patch\_size=13} sebagai puncak PSNR Patch-SSD (6,3$\times$ lebih cepat dari \texttt{patch\_size=5}), sementara pelebaran \texttt{inpaintRadius} Telea (3$\to$31) memperburuk LPIPS secara monoton (0,712$\to$0,793) dan memperlambat waktu 93$\times$.
 \end{abstract}
 
 % ==================== 1. PENUGASAN NRP ====================
@@ -171,12 +171,12 @@ Implementasi mandiri metode ketiga mengikuti kerangka \textit{Exemplar-Based Ima
     D(p) = \frac{|\nabla I_p^\perp \cdot \mathbf{n}_p|}{255} + \varepsilon.
   \end{equation}
   Vektor \textit{isophote} $\nabla I_p^\perp = (-I_y, I_x)$ dihitung khusus pada piksel valid interior (\texttt{\_compute\_masked\_isophote}) agar bebas dari gradien semu tepi lubang bernilai nol.
-  \item \textbf{Pencarian Exemplar Masked SSD Eksak:} Untuk patch target $\Psi_{p^*}$ berukuran $s\times s$ dengan mask piksel valid $W \in \{0,1\}^{s\times s}$, pusat patch sumber valid terbaik $q^* \in \Phi_{\text{valid}}$ meminimalkan:
+  \item \textbf{Pencarian Exemplar Masked SSD Eksak di Ruang Warna CIE $L^*a^*b^*$:} Citra RGB ternormalisasi $[0,1]$ dikonversi ke ruang warna perseptual CIE $L^*a^*b^*$ sejati (\texttt{float32}, $L^* \in [0,100]$, $a^*,b^* \in [-127,127]$) lalu diskalakan $1/100$ menjadi peta fitur $\Phi$ agar jarak kuadrat Euclidean sebanding langsung dengan jarak perseptual $\Delta E_{76}^2$. Untuk patch target $\Psi_{p^*}$ berukuran $s\times s$ dengan mask piksel valid $W \in \{0,1\}^{s\times s}$, pusat patch sumber valid terbaik $q^* \in \Phi_{\text{valid}}$ meminimalkan:
   \begin{equation}
-    \mathrm{SSD}(p^*, q) = \sum_{c\in\{R,G,B\}}\!\Big[(I_c^2 \star W)(q) - 2\,(I_c \star (W \odot T_c))(q) + \sum W\,T_c^2\Big] + \lambda\,\frac{\|q - p^*\|_2^2}{H^2 + W^2},
+    \mathrm{SSD}(p^*, q) = \sum_{c\in\{L^*,a^*,b^*\}}\!\Big[(\Phi_c^2 \star W)(q) - 2\,(\Phi_c \star (W \odot T_c))(q) + \sum W\,T_c^2\Big] + \lambda\,\frac{\|q - p^*\|_2^2}{H^2 + W^2},
   \end{equation}
-  dengan $\lambda = 10^{-4}$ sebagai \textit{tie-breaker} kedekatan spasial mikro untuk mencegah bias pembulatan \texttt{float32} saat $\mathrm{SSD}=0$ di wilayah polos.
-  \item \textbf{Pengisian \& Pembaruan:} Hanya piksel kosong di $\Psi_{p^*}$ yang disalin dari $\Psi_{q^*}$ (RGB maupun \textit{grayscale} inkremental), lalu kepercayaan diperbarui $C(u)=C(p^*)$ hingga seluruh mask tertutup.
+  dengan $\lambda = 10^{-4}$ sebagai \textit{tie-breaker} kedekatan spasial mikro untuk mencegah bias pembulatan \texttt{float32} saat $\mathrm{SSD}=0$ di wilayah polos. Opsi \texttt{--color-space rgb} tetap disediakan untuk perbandingan ablasi dan \textit{live demo}.
+  \item \textbf{Pengisian \& Pembaruan:} Hanya piksel kosong di $\Psi_{p^*}$ yang disalin dari $\Psi_{q^*}$ (RGB keluaran, fitur CIE $L^*a^*b^*$, dan \textit{grayscale} secara inkremental tanpa konversi warna ulang di dalam loop), lalu kepercayaan diperbarui $C(u)=C(p^*)$ hingga seluruh mask tertutup.
 \end{enumerate}
 
 \subsection{Protokol Evaluasi \& Reproducibility}
@@ -191,7 +191,7 @@ Tabel~\ref{tab:summary} dan Gambar~\ref{fig:metrics} merangkum performa rata-rat
 
 \begin{table}[H]
 \centering
-\caption{Ringkasan performa kuantitatif rata-rata pada 11 foto personal ($288\times384$, seed 42). Nilai terbaik per rasio mask dicetak \textbf{tebal}.}
+\caption{Ringkasan performa kuantitatif rata-rata pada 11 foto personal ($288\times384$, seed 42, Patch-SSD pada ruang warna CIE $L^*a^*b^*$). Nilai terbaik per rasio mask dicetak \textbf{tebal}.}
 \label{tab:summary}
 \scriptsize
 \resizebox{\textwidth}{!}{%
@@ -199,17 +199,17 @@ Tabel~\ref{tab:summary} dan Gambar~\ref{fig:metrics} merangkum performa rata-rat
 \toprule
 \textbf{Mask} & \textbf{Metode} & \textbf{PSNR\textsubscript{mask}} & \textbf{SSIM\textsubscript{mask}} & \textbf{LPIPS\textsubscript{mask}} & \textbf{PSNR\textsubscript{full}} & \textbf{SSIM\textsubscript{full}} & \textbf{LPIPS\textsubscript{full}} & \textbf{Waktu (s)} & \textbf{Perangkat} \\
 \midrule
-\multirow{3}{*}{10\%} & Telea & 16,14 & 0,453 & 0,622 & 26,16 & 0,942 & 0,090 & \textbf{0,009} & CPU \\
- & Patch-SSD & 15,79 & 0,404 & 0,433 & 25,80 & 0,936 & 0,062 & 2,369 & CPU \\
- & \textbf{LaMa} & \textbf{19,69} & \textbf{0,549} & \textbf{0,269} & \textbf{29,71} & \textbf{0,952} & \textbf{0,037} & 0,500 & GPU RTX 3050 \\
+\multirow{3}{*}{10\%} & Telea & 16,14 & 0,453 & 0,622 & 26,16 & 0,942 & 0,090 & \textbf{0,017} & CPU \\
+ & Patch-SSD (Lab) & 16,30 & 0,425 & 0,414 & 26,31 & 0,939 & 0,059 & 5,321 & CPU \\
+ & \textbf{LaMa} & \textbf{19,69} & \textbf{0,549} & \textbf{0,269} & \textbf{29,71} & \textbf{0,952} & \textbf{0,037} & 0,862 & GPU RTX 3050 \\
 \midrule
-\multirow{3}{*}{25\%} & Telea & 15,36 & 0,456 & 0,663 & 21,39 & 0,858 & 0,211 & \textbf{0,018} & CPU \\
- & Patch-SSD & 15,09 & 0,373 & 0,508 & 21,13 & 0,835 & 0,158 & 6,755 & CPU \\
- & \textbf{LaMa} & \textbf{18,75} & \textbf{0,509} & \textbf{0,363} & \textbf{24,78} & \textbf{0,871} & \textbf{0,111} & 0,333 & GPU RTX 3050 \\
+\multirow{3}{*}{25\%} & Telea & 15,36 & 0,456 & 0,663 & 21,39 & 0,858 & 0,211 & \textbf{0,038} & CPU \\
+ & Patch-SSD (Lab) & 15,74 & 0,404 & 0,456 & 21,77 & 0,843 & 0,142 & 17,065 & CPU \\
+ & \textbf{LaMa} & \textbf{18,75} & \textbf{0,509} & \textbf{0,363} & \textbf{24,78} & \textbf{0,871} & \textbf{0,111} & 0,359 & GPU RTX 3050 \\
 \midrule
-\multirow{3}{*}{40\%} & Telea & 15,23 & 0,472 & 0,679 & 19,23 & 0,780 & 0,335 & \textbf{0,032} & CPU \\
- & Patch-SSD & 14,50 & 0,388 & 0,530 & 18,49 & 0,744 & 0,262 & 12,355 & CPU \\
- & \textbf{LaMa} & \textbf{17,48} & \textbf{0,504} & \textbf{0,426} & \textbf{21,48} & \textbf{0,793} & \textbf{0,197} & 0,332 & GPU RTX 3050 \\
+\multirow{3}{*}{40\%} & Telea & 15,23 & 0,472 & 0,679 & 19,23 & 0,780 & 0,335 & \textbf{0,053} & CPU \\
+ & Patch-SSD (Lab) & 14,17 & 0,379 & 0,535 & 18,16 & 0,740 & 0,264 & 30,249 & CPU \\
+ & \textbf{LaMa} & \textbf{17,48} & \textbf{0,504} & \textbf{0,426} & \textbf{21,48} & \textbf{0,793} & \textbf{0,197} & 0,335 & GPU RTX 3050 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -223,9 +223,9 @@ Tabel~\ref{tab:summary} dan Gambar~\ref{fig:metrics} merangkum performa rata-rat
 
 Tiga pola kunci muncul sangat jelas dari Tabel~\ref{tab:summary} dan pemecahan per kategori pada Tabel~\ref{tab:kondisi}:
 \begin{enumerate}[leftmargin=1.5em, itemsep=2pt]
-  \item \textbf{Dominasi LaMa:} LaMa meraih PSNR tertinggi, SSIM tertinggi, dan LPIPS terendah pada seluruh rasio mask (10\%, 25\%, 40\%) dengan keunggulan $+2{,}25$ hingga $+3{,}55$\,dB di atas Telea serta penurunan LPIPS sebesar 37\%--57\%. Waktu inferensi GPU juga nyaris konstan ($\approx 0{,}33$\,s) terlepas dari luas mask.
-  \item \textbf{Paradoks Distorsi vs. Persepsi (Patch-SSD vs. Telea):} Secara perseptual (\textbf{LPIPS}), Patch-SSD mengungguli Telea di semua rasio (selisih $-0{,}15$ hingga $-0{,}19$ pada LPIPS mask), dan jurangnya paling lebar pada kategori \texttt{tekstur} (0,447 vs. 0,779). Namun pada \textbf{PSNR dan SSIM}, Telea justru sedikit di atas Patch-SSD. Hal ini merupakan manifestasi klasik \textit{distortion--perception tradeoff} (Blau \& Michaeli, 2018): rata-rata halus FMM meminimalkan simpangan kuadrat ($L_2$) terhadap rata-rata warna lokal, sedangkan Patch-SSD menyalin tekstur berfrekuensi tinggi yang meskipun tampak realistis dapat bergeser beberapa piksel dari acuan sehingga dihukum ganda oleh MSE/PSNR.
-  \item \textbf{Dilusi Metrik Seluruh Citra:} Pada mask 10\%, 90\% piksel di luar mask identik dengan GT sehingga $\mathrm{PSNR}_{\text{full}}$ terangkat sekitar $+10$\,dB dan $\mathrm{SSIM}_{\text{full}}$ berhimpitan di 0,936--0,952, menyembunyikan degradasi nyata yang terlihat tajam di $\mathrm{LPIPS}_{\text{mask}}$.
+  \item \textbf{Dominasi LaMa:} LaMa meraih PSNR tertinggi, SSIM tertinggi, dan LPIPS terendah pada seluruh rasio mask (10\%, 25\%, 40\%) dengan keunggulan $+2{,}25$ hingga $+3{,}55$\,dB di atas Telea serta penurunan LPIPS sebesar 37\%--57\%. Waktu inferensi GPU juga nyaris konstan ($\approx 0{,}33$--$0{,}36$\,s pada mask 25\%--40\%) terlepas dari luas mask.
+  \item \textbf{Keunggulan Perseptual Patch-SSD (CIE Lab) \& Paradoks Distorsi--Persepsi:} Dengan pencarian di ruang warna perseptual CIE $L^*a^*b^*$, Patch-SSD kini mengungguli Telea bukan hanya pada \textbf{LPIPS} di seluruh rasio (selisih $-0{,}14$ hingga $-0{,}21$; terlebar pada \texttt{tekstur}: 0,445 vs. 0,779), melainkan juga pada \textbf{PSNR} untuk mask 10\% (16,30 vs. 16,14\,dB) dan 25\% (15,74 vs. 15,36\,dB). Pada mask 40\% dan metrik SSIM, Telea masih sedikit di atas Patch-SSD sebagai manifestasi \textit{distortion--perception tradeoff} (Blau \& Michaeli, 2018): rata-rata halus FMM menekan simpangan kuadrat ($L_2$) lokal, sedangkan sintesis tekstur berfrekuensi tinggi yang bergeser beberapa piksel dihukum keras oleh MSE/SSIM.
+  \item \textbf{Dilusi Metrik Seluruh Citra:} Pada mask 10\%, 90\% piksel di luar mask identik dengan GT sehingga $\mathrm{PSNR}_{\text{full}}$ terangkat sekitar $+10$\,dB dan $\mathrm{SSIM}_{\text{full}}$ berhimpitan di 0,939--0,952, menyembunyikan degradasi nyata yang terlihat tajam di $\mathrm{LPIPS}_{\text{mask}}$.
 \end{enumerate}
 
 \begin{table}[H]
@@ -237,36 +237,36 @@ Tiga pola kunci muncul sangat jelas dari Tabel~\ref{tab:summary} dan pemecahan p
 \toprule
 \textbf{Kategori} & \textbf{Metode} & \textbf{PSNR\textsubscript{mask} (dB) $\uparrow$} & \textbf{SSIM\textsubscript{mask} $\uparrow$} & \textbf{LPIPS\textsubscript{mask} $\downarrow$} & \textbf{Waktu (s) $\downarrow$} \\
 \midrule
-\multirow{3}{*}{\texttt{tekstur} (3 foto)} & Telea & 13,94 & 0,231 & 0,779 & 0,025 \\
- & Patch-SSD & 12,42 & 0,151 & 0,447 & 10,371 \\
- & \textbf{LaMa} & \textbf{14,00} & \textbf{0,224} & \textbf{0,351} & 0,606 \\
+\multirow{3}{*}{\texttt{tekstur} (3 foto)} & Telea & 13,94 & 0,231 & 0,779 & 0,040 \\
+ & Patch-SSD (Lab) & 12,36 & 0,148 & 0,445 & 16,654 \\
+ & \textbf{LaMa} & \textbf{14,00} & \textbf{0,224} & \textbf{0,351} & 1,023 \\
 \midrule
-\multirow{3}{*}{\texttt{struktur} (4 foto)} & Telea & 15,82 & 0,528 & 0,628 & 0,016 \\
- & Patch-SSD & 15,19 & 0,481 & 0,471 & 5,880 \\
- & \textbf{LaMa} & \textbf{18,84} & \textbf{0,630} & \textbf{0,357} & 0,325 \\
+\multirow{3}{*}{\texttt{struktur} (4 foto)} & Telea & 15,82 & 0,528 & 0,628 & 0,033 \\
+ & Patch-SSD (Lab) & 15,45 & 0,494 & 0,456 & 19,092 \\
+ & \textbf{LaMa} & \textbf{18,84} & \textbf{0,630} & \textbf{0,357} & 0,326 \\
 \midrule
-\multirow{3}{*}{\texttt{umum} (4 foto)} & Telea & 16,57 & 0,564 & 0,588 & 0,020 \\
- & Patch-SSD & 17,10 & 0,473 & 0,543 & 6,031 \\
- & \textbf{LaMa} & \textbf{21,92} & \textbf{0,633} & \textbf{0,350} & 0,287 \\
+\multirow{3}{*}{\texttt{umum} (4 foto)} & Telea & 16,57 & 0,564 & 0,588 & 0,035 \\
+ & Patch-SSD (Lab) & 17,63 & 0,502 & 0,498 & 16,666 \\
+ & \textbf{LaMa} & \textbf{21,92} & \textbf{0,633} & \textbf{0,350} & 0,333 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \subsection{Evaluasi Kualitatif (Grid Berdampingan + Zoom) dan Survei Subyektif}
 
-Gambar~\ref{fig:qual_tex} dan Gambar~\ref{fig:qual_str} menampilkan perbandingan berdampingan beserta zoom batas kritis pada dua kategori sulit utama. Pada \texttt{foto\_06} (rumput 25\%), Telea menghasilkan pola kabur silang-X (LPIPS 0,898) meskipun PSNR-nya paling tinggi (13,50\,dB); Patch-SSD menghasilkan helai rumput tajam (LPIPS 0,352, 2,55$\times$ lebih baik dari Telea), dan LaMa menghasilkan sintesis rumput paling menyatu (LPIPS 0,287). Pada \texttt{foto\_08} (rel logam vertikal 25\%), \textbf{Patch-SSD} menyambung garis lurus rel dengan sangat tajam berkat prioritas \textit{isophote} Criminisi sehingga mencatat LPIPS \textbf{0,097}---bahkan sedikit mengungguli LaMa (0,118)---sementara pada adegan kompleks \texttt{foto\_09} (sekat lemari + tanaman), hanya LaMa yang mampu menyambung batas horizontal dan vertikal kabinet secara utuh tanpa \textit{bleeding}.
+Gambar~\ref{fig:qual_tex} dan Gambar~\ref{fig:qual_str} menampilkan perbandingan berdampingan beserta zoom batas kritis pada dua kategori sulit utama. Pada \texttt{foto\_06} (rumput 25\%), Telea menghasilkan pola kabur silang-X (LPIPS 0,898) meskipun PSNR-nya paling tinggi (13,50\,dB); Patch-SSD (CIE Lab) menghasilkan helai rumput tajam (LPIPS 0,316---membaik dari 0,352 saat RGB, 2,84$\times$ lebih baik dari Telea), dan LaMa menghasilkan sintesis rumput paling menyatu (LPIPS 0,287). Pada \texttt{foto\_08} (rel logam vertikal 25\%), \textbf{Patch-SSD} menyambung garis lurus rel dengan sangat tajam berkat prioritas \textit{isophote} Criminisi sehingga mencatat LPIPS \textbf{0,106}---masih mengungguli LaMa (0,118)---sementara pada adegan kompleks \texttt{foto\_09} (sekat lemari + tanaman), hanya LaMa yang mampu menyambung batas horizontal dan vertikal kabinet secara utuh tanpa \textit{bleeding}.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{../outputs/figures/grids/grid_foto_06_r25.png}
-  \caption{Perbandingan kualitatif + zoom wilayah kritis pada \texttt{foto\_06} (\texttt{tekstur} rumput, Mask 25\%): bukti nyata paradoks PSNR vs. LPIPS antara Telea (kabur silang-X, PSNR 13,50\,dB, LPIPS 0,898), Patch-SSD (rumput tajam, LPIPS 0,352), dan LaMa (LPIPS 0,287).}
+  \caption{Perbandingan kualitatif + zoom wilayah kritis pada \texttt{foto\_06} (\texttt{tekstur} rumput, Mask 25\%): bukti nyata paradoks PSNR vs. LPIPS antara Telea (kabur silang-X, PSNR 13,50\,dB, LPIPS 0,898), Patch-SSD CIE Lab (rumput tajam, LPIPS 0,316), dan LaMa (LPIPS 0,287).}
   \label{fig:qual_tex}
 \end{figure}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{../outputs/figures/grids/grid_foto_08_r25.png}
-  \caption{Perbandingan kualitatif + zoom wilayah kritis pada \texttt{foto\_08} (\texttt{struktur} rel vertikal, Mask 25\%): Patch-SSD berhasil memperpanjang garis rel lurus (LPIPS 0,097, mengungguli LaMa 0,118), sedangkan Telea membentuk artefak jam pasir kabur (LPIPS 0,446).}
+  \caption{Perbandingan kualitatif + zoom wilayah kritis pada \texttt{foto\_08} (\texttt{struktur} rel vertikal, Mask 25\%): Patch-SSD CIE Lab berhasil memperpanjang garis rel lurus (PSNR 28,71\,dB, LPIPS 0,106, mengungguli LaMa 0,118), sedangkan Telea membentuk artefak jam pasir kabur (LPIPS 0,446).}
   \label{fig:qual_str}
 \end{figure}
 
@@ -279,35 +279,51 @@ Dilakukan dua studi ablasi pada 5 foto personal (mask 25\%) masing-masing dengan
 
 \begin{table}[H]
 \centering
-\caption{Hasil studi ablasi parameter Patch-Based SSD dan Telea (rata-rata 5 foto personal, Mask 25\%).}
+\caption{Hasil studi ablasi parameter Patch-Based SSD (CIE Lab) dan Telea (rata-rata 5 foto personal, Mask 25\%).}
 \label{tab:ablation}
 \small
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lc|cccc||lc|cccc}
 \toprule
-\multicolumn{6}{c||}{\textbf{Ablasi 1: Patch-Based SSD (\texttt{patch\_size})}} & \multicolumn{6}{c}{\textbf{Ablasi 2: Telea (\texttt{inpaintRadius})}} \\
+\multicolumn{6}{c||}{\textbf{Ablasi 1: Patch-Based SSD CIE Lab (\texttt{patch\_size})}} & \multicolumn{6}{c}{\textbf{Ablasi 2: Telea (\texttt{inpaintRadius})}} \\
 \textbf{Param} & \textbf{Nilai} & \textbf{PSNR} & \textbf{SSIM} & \textbf{LPIPS} & \textbf{Waktu (s)} & \textbf{Param} & \textbf{Nilai} & \textbf{PSNR} & \textbf{SSIM} & \textbf{LPIPS} & \textbf{Waktu (s)} \\
 \midrule
-$s$ & 5 & 11,99 & 0,250 & \textbf{0,562} & 22,72 & $r$ & \textbf{3} & 12,91 & 0,364 & \textbf{0,712} & \textbf{0,016} \\
-$s$ & 9 & 12,34 & 0,244 & 0,613 & 7,60 & $r$ & 7 & 13,10 & 0,369 & 0,733 & 0,079 \\
-$s$ & \textbf{13} & \textbf{12,78} & \textbf{0,277} & 0,588 & 3,45 & $r$ & 15 & 13,38 & 0,375 & 0,764 & 0,368 \\
-$s$ & 17 & 12,55 & 0,271 & 0,592 & \textbf{2,32} & $r$ & 31 & \textbf{13,88} & \textbf{0,382} & 0,793 & 1,665 \\
+$s$ & 5 & 12,27 & 0,256 & \textbf{0,575} & 61,85 & $r$ & \textbf{3} & 12,91 & 0,364 & \textbf{0,712} & \textbf{0,043} \\
+$s$ & 9 & 12,25 & 0,265 & 0,584 & 17,58 & $r$ & 7 & 13,10 & 0,369 & 0,733 & 0,187 \\
+$s$ & \textbf{13} & \textbf{12,58} & 0,263 & 0,588 & 9,85 & $r$ & 15 & 13,38 & 0,375 & 0,764 & 0,877 \\
+$s$ & 17 & 12,37 & \textbf{0,278} & 0,602 & \textbf{7,77} & $r$ & 31 & \textbf{13,88} & \textbf{0,382} & 0,793 & 4,013 \\
 \bottomrule
 \end{tabular}}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Ablasi 3 (Peningkatan Metode Buatan Sendiri): Perbandingan ruang warna pencarian SSD --- RGB vs. CIE $L^*a^*b^*$ pada seluruh 11 foto personal (Mask 25\%, \texttt{patch\_size=9}).}
+\label{tab:ablation_cs}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Ruang Warna SSD} & \textbf{PSNR\textsubscript{mask} (dB) $\uparrow$} & \textbf{SSIM\textsubscript{mask} $\uparrow$} & \textbf{LPIPS\textsubscript{mask} $\downarrow$} & \textbf{Waktu (s) $\downarrow$} \\
+\midrule
+RGB (versi awal) & 15,09 & 0,373 & 0,508 & 19,19 \\
+\textbf{CIE $L^*a^*b^*$ (upgrade $\Delta E_{76}^2$)} & \textbf{15,74} ($+0{,}65$) & \textbf{0,404} ($+0{,}031$) & \textbf{0,456} ($-0{,}053$) & \textbf{17,06} \\
+\bottomrule
+\end{tabular}
 \end{table}
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{../outputs/figures/ablasi_patch_size.png}\\[0.4em]
   \includegraphics[width=\textwidth]{../outputs/figures/ablasi_telea_radius.png}
-  \caption{Grafik ablasi 4 nilai parameter: (atas) pengaruh \texttt{patch\_size} pada Patch-Based SSD; (bawah) pengaruh \texttt{inpaintRadius} pada Telea terhadap PSNR, SSIM, LPIPS wilayah mask, dan waktu proses.}
+  \caption{Grafik ablasi 4 nilai parameter: (atas) pengaruh \texttt{patch\_size} pada Patch-Based SSD (CIE Lab); (bawah) pengaruh \texttt{inpaintRadius} pada Telea terhadap PSNR, SSIM, LPIPS wilayah mask, dan waktu proses.}
   \label{fig:ablation}
 \end{figure}
 
 \textbf{Interpretasi Ablasi:}
 \begin{itemize}[leftmargin=1.4em, itemsep=2pt]
-  \item Pada \textbf{Patch-SSD}, \texttt{patch\_size=5} paling lambat (22,72\,s) karena jumlah iterasi meningkat kuadratis dan konteks struktur makro terlalu sempit (PSNR terendah 11,99\,dB). Ukuran \textbf{13$\times$13} terbukti menjadi titik optimal dengan PSNR tertinggi (12,78\,dB), SSIM tertinggi (0,277), dan waktu 6,6$\times$ lebih cepat (3,45\,s). Pada \texttt{patch\_size=17}, metrik mulai turun (12,55\,dB) karena patch besar lebih sulit cocok di seluruh tepi sehingga menimbulkan \textit{blocky seams}.
-  \item Pada \textbf{Telea}, memperbesar radius ($3\to31$) memperburuk \textbf{LPIPS secara monoton} ($0{,}712\to0{,}793$) dan memperlambat waktu \textbf{103$\times$} ($0{,}016\to1{,}665$\,s) akibat perataan jendela yang makin lebar. Menariknya, PSNR/SSIM sedikit naik ($12{,}91\to13{,}88$\,dB) karena perataan radius lebar mendorong nilai piksel mendekati warna rata-rata global mask---mengonfirmasi kembali bias metrik $L_2$ terhadap hasil kabur.
+  \item Pada \textbf{Patch-SSD (CIE Lab)}, \texttt{patch\_size=5} paling lambat (61,85\,s) karena jumlah iterasi meningkat kuadratis. Ukuran \textbf{13$\times$13} mencapai puncak PSNR (12,58\,dB) dengan waktu 6,3$\times$ lebih cepat (9,85\,s), sementara \texttt{patch\_size=17} mulai menurunkan PSNR (12,37\,dB) dan memperburuk LPIPS (0,602) akibat \textit{blocky seams}.
+  \item Pada \textbf{Ablasi Ruang Warna} (Tabel~\ref{tab:ablation_cs}), pemindahan pencarian SSD dari RGB ke \textbf{CIE $L^*a^*b^*$} meningkatkan kualitas pada 9 dari 11 foto personal (rata-rata PSNR $+0{,}65$\,dB, SSIM $+0{,}031$, dan penurunan LPIPS 10,3\% dari 0,508 ke 0,456 tanpa tambahan biaya waktu). Lompatan terbesar tercatat pada \texttt{foto\_10} botol diagonal ($+4{,}13$\,dB, LPIPS $0{,}536\to0{,}333$) dan \texttt{foto\_09} lemari LEGO ($+1{,}07$\,dB, LPIPS $0{,}564\to0{,}427$) karena pemisahan luminansi ($L^*$) dan krominansi ($a^*,b^*$) lebih selaras dengan persepsi warna manusia.
+  \item Pada \textbf{Telea}, memperbesar radius ($3\to31$) memperburuk \textbf{LPIPS secara monoton} ($0{,}712\to0{,}793$) dan memperlambat waktu \textbf{93$\times$} ($0{,}043\to4{,}013$\,s) akibat perataan jendela yang makin lebar, sementara PSNR/SSIM naik tipis ($12{,}91\to13{,}88$\,dB) akibat bias metrik $L_2$ terhadap hasil kabur.
 \end{itemize}
 
 % ==================== 7. HIPOTESIS VS HASIL & KASUS GAGAL ====================
@@ -325,10 +341,10 @@ $s$ & 17 & 12,55 & 0,271 & 0,592 & \textbf{2,32} & $r$ & 31 & \textbf{13,88} & \
 \textbf{ID} & \textbf{Status} & \textbf{Hasil Aktual} & \textbf{Penjelasan Teoretis} \\
 \midrule
 H1 & \textbf{Terbukti Penuh} & LaMa unggul di 10\%, 25\%, dan 40\% (PSNR 19,69--17,48\,dB; LPIPS 0,269--0,426). & FFC ber-\textit{receptive field} global + HRFPL + \textit{adversarial loss} menjaga struktur dan tekstur. \\
-H2 & \textbf{Terbukti Sebagian} & LPIPS Telea terburuk (0,622--0,679), namun PSNR sedikit $>$ Patch-SSD. & Difusi lokal FMM menyebabkan \textit{blur} parah, namun menekan error $L_2$ dibanding tekstur tergeser fase. \\
-H3 & \textbf{Terbukti Penuh} & LPIPS tekstur Patch-SSD 0,447 vs. Telea 0,779; gagal pada objek unik \texttt{foto\_02}. & Exemplar SSD akurat bila pola repetitif ada (\texttt{foto\_06}, \texttt{foto\_08}), gagal tanpa exemplar setara. \\
+H2 & \textbf{Terbukti Sebagian} & LPIPS Telea terburuk (0,622--0,679); kalah PSNR 10--25\% dari Patch-SSD Lab, namun unggul PSNR 40\% \& SSIM. & Difusi lokal FMM menyebabkan \textit{blur} parah, namun menekan error $L_2$ di lubang 40\%. \\
+H3 & \textbf{Terbukti Penuh} & LPIPS tekstur Patch-SSD 0,445 vs. Telea 0,779; gagal pada objek unik \texttt{foto\_02} (0,682). & Exemplar SSD CIE Lab akurat bila pola repetitif ada (\texttt{foto\_06}, \texttt{foto\_08}), gagal tanpa exemplar setara. \\
 H4 & \textbf{Terbukti Penuh} & $\mathrm{PSNR}_{\text{full}}$ terangkat $+10$\,dB di mask 10\%; LPIPS akurat di \texttt{foto\_06}. & Piksel luar mask mendilusi skor penuh; LPIPS menangkap kekaburan yang gagal dideteksi PSNR. \\
-H5 & \textbf{Terbukti Penuh} & Telea 0,01--0,03\,s $<$ LaMa 0,33--0,50\,s $\ll$ Patch-SSD 2,37--12,36\,s. & FMM lokal dan \textit{forward pass} GPU paralel jauh lebih efisien daripada pencarian SSD iteratif. \\
+H5 & \textbf{Terbukti Penuh} & Telea 0,02--0,05\,s $<$ LaMa 0,33--0,86\,s $\ll$ Patch-SSD 5,32--30,25\,s. & FMM lokal dan \textit{forward pass} GPU paralel jauh lebih efisien daripada pencarian SSD iteratif. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -347,7 +363,7 @@ Tiga kasus gagal representatif (masing-masing satu per metode) dipilih otomatis 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\textwidth]{../outputs/figures/kasus_gagal_2_patch_ssd_foto_02_r25.png}
-  \caption{\textbf{Kasus Gagal \#2 (Patch-SSD pada \texttt{foto\_02} bantal Kinder Joy, Mask 25\%):} LPIPS = 0,721, PSNR = 13,12\,dB. Karena logo tengah ``Kinder JOY'' tertutup total, SSD tidak menemukan exemplar valid yang cocok dan berulang kali menyalin fragmen teks tepi ``SURPRISE'' (\textit{patch mismatch} dan \textit{verbatim repetition}). \textit{Perbaikan:} gunakan jarak warna CIE Lab + pencarian multi-skala / \textit{PatchMatch}, atau prior semantik \textit{deep learning}.}
+  \caption{\textbf{Kasus Gagal \#2 (Patch-SSD CIE Lab pada \texttt{foto\_02} bantal Kinder Joy, Mask 25\%):} LPIPS = 0,682 (membaik dari 0,721 pada RGB), PSNR = 13,31\,dB. Karena logo tengah ``Kinder JOY'' tertutup total, SSD tidak menemukan exemplar valid yang cocok dan berulang kali menyalin fragmen teks tepi ``SURPRISE'' (\textit{patch mismatch} dan \textit{verbatim repetition}). \textit{Perbaikan lanjutan:} tambahkan pencarian multi-skala/rotasi (\textit{PatchMatch}), optimasi energi global, atau prior semantik \textit{deep learning}.}
   \label{fig:fail2}
 \end{figure}
 

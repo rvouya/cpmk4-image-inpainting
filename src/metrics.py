@@ -35,8 +35,8 @@ class MetricsEvaluator:
     @staticmethod
     def compute_psnr(pred_rgb: np.ndarray, gt_rgb: np.ndarray, mask_bin: np.ndarray | None = None) -> float:
         """Hitung PSNR (dB) pada seluruh citra atau khusus pada piksel di dalam mask."""
-        pred_f = pred_rgb.astype(np.float64)
-        gt_f = gt_rgb.astype(np.float64)
+        pred_f = pred_rgb.astype(np.float32)
+        gt_f = gt_rgb.astype(np.float32)
         if mask_bin is not None:
             diff = pred_f[mask_bin] - gt_f[mask_bin]
             mse = float(np.mean(diff * diff))

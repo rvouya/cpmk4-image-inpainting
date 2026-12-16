@@ -372,7 +372,7 @@ def build_presentation(
             "3. Patch-Based SSD (Implementasi Sendiri ala Criminisi et al., 2004):",
             "Langkah 1 (Batas lubang): deteksi fill front δΩ dengan erosi morfologi 3×3.",
             "Langkah 2 (Prioritas tepi ke dalam): P(p) = C(p) · D(p), di mana C(p) = rata-rata confidence patch dan D(p) = |∇I_p^⊥ · n_p| / 255 + ε (kekuatan isophote menabrak normal batas).",
-            "Langkah 3 (Pencarian patch SSD): cari patch valid q* yang meminimalkan SSD(p*, q) = Σ_{u∈Ψ} W(u) ||I(p*+u) − I(q+u)||² (diekspansi secara aljabar eksak lewat korelasi cepat).",
+            "Langkah 3 (Pencarian patch SSD di ruang warna CIE L*a*b*): cari patch valid q* yang meminimalkan SSD(p*, q) = Σ_{u∈Ψ} W(u) ||Φ(p*+u) − Φ(q+u)||² (sebanding jarak perseptual ΔE_76², diekspansi eksak lewat korelasi cepat; opsi RGB juga tersedia).",
             "Langkah 4 (Pengisian & update): salin hanya piksel kosong dari Ψ_{q*} ke Ψ_{p*}, set C(u) = C(p*), ulangi hingga seluruh lubang tertutup.",
             "Pipeline Reproduksi: data/raw/ → audit EXIF → mask persegi 10/25/40% → 3 metode → metrik (mask & full) + ablasi + blind test → laporan & live demo (`infer_single.py`).",
         ],
@@ -441,8 +441,8 @@ def build_presentation(
         4.1,
         2.45,
         [
-            "foto_06 (rumput 25%): Telea blur silang-X (LPIPS 0,898); Patch-SSD tajam (0,352); LaMa paling alami (0,287).",
-            "foto_08 (rel vertikal 25%): Patch-SSD menyambung garis lurus dengan LPIPS 0,097 (mengungguli LaMa 0,118).",
+            "foto_06 (rumput 25%): Telea blur silang-X (LPIPS 0,898); Patch-SSD CIE Lab tajam (0,316); LaMa paling alami (0,287).",
+            "foto_08 (rel vertikal 25%): Patch-SSD CIE Lab menyambung garis lurus dengan LPIPS 0,106 (mengungguli LaMa 0,118).",
         ],
         font_size=11.5,
     )
@@ -458,7 +458,7 @@ def build_presentation(
         12.2,
         0.75,
         [
-            "Patch-SSD: patch_size=13 optimal (PSNR 12,78 dB, SSIM 0,277, 3,45 s — 6,6× lebih cepat dari patch=5); patch=17 turun (12,55 dB). Telea: radius 3→31 memperburuk LPIPS monoton (0,712→0,793) & memperlambat waktu 103× (0,016→1,665 s).",
+            "Patch-SSD (CIE Lab): patch_size=13 optimal PSNR (12,58 dB, 9,85 s — 6,3× lebih cepat dari patch=5); CIE Lab vs RGB (11 foto, 25%): PSNR 15,74 vs 15,09 dB (+0,65 dB), LPIPS 0,456 vs 0,508 (-10,3%). Telea: radius 3→31 memperburuk LPIPS monoton (0,712→0,793).",
         ],
         font_size=11,
     )
@@ -468,10 +468,10 @@ def build_presentation(
     df_hv = pd.DataFrame(
         [
             ["H1 (LaMa unggul 25–40%)", "LaMa terbaik LPIPS, SSIM, PSNR", "Terbukti Penuh — 25%: 18,75 dB / 0,509 / 0,363; 40%: 17,48 dB / 0,504 / 0,426", "FFC receptive field global + HRFPL + adversarial loss"],
-            ["H2 (Telea blur 25–40%)", "Degradasi tajam & color bleeding", "Terbukti Sebagian — LPIPS terburuk (0,622→0,679), namun PSNR > Patch-SSD", "Low-pass FMM blur menekan MSE (L2) walau visual kabur"],
-            ["H3 (Patch-SSD tekstur)", "Unggul di tekstur, gagal objek unik", "Terbukti Penuh — LPIPS tekstur 0,447 vs Telea 0,779; gagal di foto_02", "Salin exemplar verbatim unggul di rumput/rel, gagal tanpa exemplar"],
+            ["H2 (Telea blur 25–40%)", "Degradasi tajam & color bleeding", "Terbukti Sebagian — LPIPS terburuk (0,622→0,679); kalah PSNR 10–25% dari Patch-SSD Lab", "Low-pass FMM blur menekan MSE di 40% namun sangat kabur secara visual"],
+            ["H3 (Patch-SSD tekstur)", "Unggul di tekstur, gagal objek unik", "Terbukti Penuh — LPIPS tekstur 0,445 vs Telea 0,779; gagal di foto_02 (0,682)", "SSD CIE Lab ΔE_76² unggul di rumput/rel, tetap gagal tanpa exemplar objek unik"],
             ["H4 (Mask vs full & LPIPS)", "Area mask kontras; LPIPS akurat", "Terbukti Penuh — foto_06 Telea PSNR tertinggi (13,50) tapi LPIPS 0,898", "Piksel luar mask mendilusi PSNR full; LPIPS tangkap blur"],
-            ["H5 (Waktu komputasi)", "Telea ≈ LaMa(GPU) ≪ Patch-SSD", "Terbukti Penuh — Telea 0,01–0,03s; LaMa 0,33–0,50s; Patch-SSD 2,4–12,4s", "FMM lokal & forward pass GPU paralel vs pencarian SSD iteratif"],
+            ["H5 (Waktu komputasi)", "Telea ≈ LaMa(GPU) ≪ Patch-SSD", "Terbukti Penuh — Telea 0,02–0,05s; LaMa 0,33–0,86s; Patch-SSD 5,3–30,2s", "FMM lokal & forward pass GPU paralel vs pencarian SSD iteratif"],
         ],
         columns=["Hipotesis", "Prediksi Awal", "Status & Hasil Aktual", "Analisis Mengapa"],
     )
@@ -493,7 +493,7 @@ def build_presentation(
         2.55,
         [
             "#1 Telea (foto_06 rumput 40%, LPIPS 0,916): difusi FMM orde-1 menciptakan pola kabur silang-X → perbaiki dengan metode exemplar atau FFC.",
-            "#2 Patch-SSD (foto_02 bantal Kinder Joy 25%, LPIPS 0,721): tidak ada exemplar logo tengah sehingga menyalin ulang teks 'SURPRISE' (patch mismatch) → perbaiki dengan jarak CIE Lab + PatchMatch multi-skala / prior semantik.",
+            "#2 Patch-SSD (foto_02 bantal Kinder Joy 25%, LPIPS 0,682; turun dari 0,721 setelah upgrade CIE Lab): tidak ada exemplar logo tengah sehingga menyalin teks 'SURPRISE' → perbaiki lebih lanjut dengan PatchMatch multi-skala / prior semantik.",
             "#3 LaMa (foto_04 Kotak P3K 40%, PSNR 8,89 dB): seluruh isi kaca tertutup mask sehingga generator mengganti pintu menjadi panel putih solid (semantic ambiguity) → perbaiki dengan edge/text-guided diffusion inpainting.",
         ],
         font_size=12.5,

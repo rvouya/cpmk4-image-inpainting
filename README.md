@@ -37,7 +37,7 @@ Menggunakan 3 digit terakhir NRP (`D3 = 0`, `D2 = 2`, `D1 = 8`):
 ├── src/
 │   ├── telea.py              # Metode 1: cv2.INPAINT_TELEA
 │   ├── lama.py               # Metode 2: Big-LaMa pretrained (TorchScript)
-│   ├── patch_ssd.py          # Metode 3: Patch-Based SSD buatan sendiri (Criminisi priority)
+│   ├── patch_ssd.py          # Metode 3: Patch-Based SSD buatan sendiri (CIE Lab + Criminisi)
 │   ├── masks.py              # Generator mask persegi 10%, 25%, 40%
 │   ├── metrics.py            # PSNR, SSIM, LPIPS (wilayah mask & seluruh citra)
 │   ├── exif_prep.py          # Validasi EXIF utuh & pasangan frame NRP
@@ -80,8 +80,9 @@ Perintah ini menjalankan audit EXIF, seluruh eksperimen 3 metode × 3 rasio mask
 # Dengan citra baru dan mask biner baru dari dosen
 python infer_single.py --image path/to/citra.jpg --mask path/to/mask.png
 
-# Mengubah parameter secara langsung sesuai permintaan dosen
-python infer_single.py --image path/to/citra.jpg --mask path/to/mask.png --patch-size 13 --telea-radius 15
+# Mengubah parameter secara langsung sesuai permintaan dosen (termasuk perbandingan CIE Lab vs RGB)
+python infer_single.py --image path/to/citra.jpg --mask path/to/mask.png --patch-size 13 --color-space lab --telea-radius 15
+python infer_single.py --image path/to/citra.jpg --mask-ratio 0.25 --color-space rgb
 
 # Tanpa file mask (otomatis membuat mask persegi 25%) atau mematikan data term isophote
 python infer_single.py --image path/to/citra.jpg --mask-ratio 0.25 --no-data-term
